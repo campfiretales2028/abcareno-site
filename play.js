@@ -1,66 +1,75 @@
-import {connect,getSession,onSaveWrite,t,lang} from './account.js'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,getPlayerSettings,submitFeedback} from './analytics.js'
-import {openFeedbackModal} from './feedback.js'
+import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=be47ea62c538c6cf0e2d'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=be47ea62c538c6cf0e2d'
+import {openFeedbackModal} from './feedback.js?v=be47ea62c538c6cf0e2d'
 const GAME_ID='abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
 const back=document.querySelector('#back'), rateBtn=document.querySelector('#rate')
-const gateExit=document.querySelector('#gate-exit'), gateRate=document.querySelector('#gate-rate')
 const from=new URLSearchParams(location.search).get('from')
 if(['games','games/abqareno'].includes(from)){
  back.href='/'+lang+'/'+from+'/'
- if(gateExit)gateExit.href=back.href
 }
 const player=document.querySelector('.player'),expand=document.querySelector('#expand')
-const fsGate=document.querySelector('#fs-gate'),enterFsBtn=document.querySelector('#enter-fs'),rotateGate=document.querySelector('#rotate-gate')
-const isMobile=matchMedia('(hover:none) and (pointer:coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')
-const fsSupported=!!(player.requestFullscreen||player.webkitRequestFullscreen)
-const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
-let playerSettings={mobileOrientation:'landscape',mobileFullscreen:true}
-function applyPlayerSettings(s){
- playerSettings=s
- document.body.dataset.mobileOrientation=s.mobileOrientation
- if(rotateGate){
-  const isLand=s.mobileOrientation==='landscape'
-  const titleEl=rotateGate.querySelector('strong'),bodyEl=rotateGate.querySelector('p')
-  if(titleEl)titleEl.textContent=isLand?t('Turn your phone sideways','لف الموبايل بالعرض'):t('Hold your phone upright','امسك الموبايل بالطول')
-  if(bodyEl)bodyEl.textContent=isLand?t('Please rotate your device to landscape mode to continue playing.','من فضلك لف الموبايل بالعرض عشان تكمّل اللعب.'):t('Please rotate your device to portrait mode to continue playing.','من فضلك لف الموبايل بالطول عشان تكمّل اللعب.')
- }
- if(fsGate){
-  const isLand=s.mobileOrientation==='landscape',isPort=s.mobileOrientation==='portrait'
-  const titleEl=fsGate.querySelector('strong')
-  if(titleEl)titleEl.textContent=isLand?t('Full-screen landscape mode','اللعب بملء الشاشة بالعرض'):isPort?t('Full-screen portrait mode','اللعب بملء الشاشة بالطول'):t('Full-screen mode','اللعب بملء الشاشة')
- }
- updateMobileGates()
+const root=document.documentElement
+const fullscreen=()=>document.fullscreenElement||document.webkitFullscreenElement
+expand.hidden=!(root.requestFullscreen||root.webkitRequestFullscreen)
+async function lockLandscape(){
+ try{await screen.orientation?.lock?.('landscape')}catch{/* CSS handles unsupported locks. */}
 }
-async function enterMobileFullscreen(){
+expand.onclick=async()=>{
  try{
-  if(player.requestFullscreen)await player.requestFullscreen({navigationUI:'hide'})
-  else if(player.webkitRequestFullscreen)await player.webkitRequestFullscreen()
- }catch{}
- if(playerSettings.mobileOrientation!=='any'){
-  try{await screen.orientation?.lock?.(playerSettings.mobileOrientation)}catch{}
- }
- updateMobileGates()
- document.querySelector('#canvas')?.focus()
+  if(fullscreen()){
+   if(document.exitFullscreen)await document.exitFullscreen()
+   else document.webkitExitFullscreen()
+  }else{
+   if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'})
+   else root.webkitRequestFullscreen()
+   await lockLandscape()
+  }
+ }catch{/* Fullscreen is optional. */}
 }
-function updateMobileGates(){
- if(!isMobile)return
- const isLandscape=window.innerWidth>window.innerHeight
- const wrongOrient=(playerSettings.mobileOrientation==='landscape'&&!isLandscape)||(playerSettings.mobileOrientation==='portrait'&&isLandscape)
- if(rotateGate)rotateGate.hidden=!wrongOrient
- const gameReady=loading.hidden
- if(fsGate)fsGate.hidden=!gameReady||wrongOrient||!playerSettings.mobileFullscreen||!fsSupported||inFullscreen()
-}
-applyPlayerSettings(playerSettings)
-if(enterFsBtn)enterFsBtn.onclick=enterMobileFullscreen
-document.addEventListener('fullscreenchange',updateMobileGates)
-document.addEventListener('webkitfullscreenchange',updateMobileGates)
-window.addEventListener('resize',updateMobileGates)
-window.addEventListener('orientationchange',updateMobileGates)
-expand.hidden=!fsSupported
-expand.onclick=()=>inFullscreen()?(document.exitFullscreen?.()||document.webkitExitFullscreen?.()):enterMobileFullscreen()
-retry.onclick=()=>location.reload()
+if(matchMedia('(pointer:coarse)').matches)lockLandscape()
+const frame=document.querySelector('#game-view')
 const base='/game/'+lang+'/'
+let build
+async function manifest(){
+ const response=await fetch(base+'manifest.json',{cache:'no-store',signal:AbortSignal.timeout(15000)})
+ if(!response.ok)throw Error('Could not load game manifest')
+ const info=await response.json()
+ if(!/^[a-f0-9]{20}$/.test(info.version))throw Error('Invalid build version')
+ return info
+}
+addEventListener('pageshow',async event=>{
+ if(!event.persisted||!build)return
+ try{if((await manifest()).version!==build)location.reload()}catch{/* Keep a working offline session. */}
+})
+async function startEngine(config,data){
+ // The inner viewport stays landscape, so touch coordinates match the rotated view.
+ const win=frame.contentWindow,doc=frame.contentDocument
+ win.studioSave=window.studioSave
+ doc.documentElement.lang=lang
+ doc.body.style.cssText='margin:0;overflow:hidden;background:#020716'
+ const canvas=doc.createElement('canvas')
+ canvas.id='canvas'
+ canvas.tabIndex=0
+ canvas.setAttribute('aria-label',frame.title)
+ canvas.style.cssText='display:block;width:100vw;height:100vh;touch-action:none;outline:0'
+ doc.body.append(canvas)
+ const script=doc.createElement('script')
+ script.src=config.executable+'.js?v='+(build||Date.now())
+ await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;doc.head.append(script)})
+ const original=win.fetch
+ win.fetch=(url,opt)=>{
+  const u=new URL(url.url||url,location.href)
+  const blob=u.origin===location.origin&&data[u.pathname]
+  return blob?Promise.resolve(new win.Response(blob,{headers:{'Content-Length':blob.size}})):original.call(win,url,opt)
+ }
+ try{
+  await new win.Engine({...config,canvas,canvasResizePolicy:2}).startGame()
+  loading.hidden=true
+  canvas.focus()
+ }finally{win.fetch=original}
+}
+retry.onclick=()=>location.reload()
 const get=window.fetch.bind(window)
 let startedAt=0,completedNew=0,lastCheckpointKey='',exitSent=false,stage='init'
 const sessionSec=()=>startedAt?Math.max(0,Math.round((performance.now()-startedAt)/1000)):0
@@ -122,7 +131,6 @@ const openRate=()=>{
  openFeedbackModal({gameId:GAME_ID,source:'toolbar',doneCount:p.doneCount,lastLevel:p.lastLevel,sessionSec:sessionSec(),uid:getSession().uid})
 }
 if(rateBtn)rateBtn.onclick=openRate
-if(gateRate)gateRate.onclick=openRate
 const handleExit=async e=>{
  if(startedAt&&(sessionSec()>=30||completedNew>0)&&!hasRecentlyRated(GAME_ID)){
   e.preventDefault()
@@ -135,27 +143,43 @@ const handleExit=async e=>{
  sendExit()
 }
 back.onclick=handleExit
-if(gateExit)gateExit.onclick=handleExit
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')sendExit()})
 async function file(url){
  const response=await get(url,{signal:AbortSignal.timeout(90000)})
  if(!response.ok)throw Error(url)
  return response
 }
+async function checkSiteVersion(){
+ try{
+  const res=await fetch('/version.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(4000)})
+  if(!res.ok)return
+  const {v}=await res.json()
+  if(!v)return
+  const prev=localStorage.getItem('studio-build-ver')
+  if(prev&&prev!==v&&!sessionStorage.getItem('studio-reloaded-'+v)){
+   sessionStorage.setItem('studio-reloaded-'+v,'1')
+   localStorage.setItem('studio-build-ver',v)
+   location.reload()
+   return
+  }
+  localStorage.setItem('studio-build-ver',v)
+ }catch{}
+}
 async function play(){
+ await checkSiteVersion()
  const loadStart=performance.now()
  message.textContent=t('Preparing your adventure…','بنجهّز المغامرة…')
  const session=connect(document.querySelector('#sync')).then(async cfg=>{
   const s=getSession()
   initAnalytics(cfg,s)
   track('page_view',{path:location.pathname,ref:getReferrerHost(),gameId:GAME_ID,signedIn:s.signedIn})
-  applyPlayerSettings(await getPlayerSettings())
   return cfg
  })
  stage='manifest'
- const {files,config}=await (await file(base+'manifest.json')).json()
- const canGzip=typeof DecompressionStream==='function'
- const total=Object.values(files).flat().reduce((n,x)=>n+(canGzip&&x[2]?x[2]:x[1]),0)
+ const {files,config,language,version}=await manifest()
+ build=version
+ player.dataset.version=build
+ const total=Object.values(files).flat().reduce((n,x)=>n+x[1],0)
  let loaded=0
  const data={}
  stage='download'
@@ -163,56 +187,33 @@ async function play(){
  const buffers={}
  for(const [name,parts] of Object.entries(files)){
   buffers[name]=new Array(parts.length)
-  parts.forEach((p,idx)=>jobs.push({name,idx,hash:p[0],size:p[1],gzSize:p[2]||0}))
+  parts.forEach(([hash,size],idx)=>jobs.push({name,idx,hash,size}))
  }
  let cursor=0
  const workers=Array.from({length:Math.min(6,jobs.length)},async ()=>{
   while(cursor<jobs.length){
    const job=jobs[cursor++]
-   const useGz=canGzip&&job.gzSize>0
-   const response=await file('/game/blobs/'+job.hash+(useGz?'.chunk.gz':'.chunk'))
-   const bytes=useGz&&response.body
-    ?await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    :await response.arrayBuffer()
+   const response=await file('/game/blobs/'+job.hash+'.chunk?v='+build)
+   const bytes=await response.arrayBuffer()
    if(bytes.byteLength!==job.size)throw Error('Damaged download '+job.name+' '+job.size+' '+bytes.byteLength)
    buffers[job.name][job.idx]=bytes
-   loaded+=useGz?job.gzSize:job.size
+   loaded+=job.size
    loading.querySelector('progress').value=100*loaded/total
    message.textContent=t('Loading ','جاري التحميل ')+Math.floor(100*loaded/total)+'%'
   }
  })
  await Promise.all(workers)
  for(const [name,blobs] of Object.entries(buffers)){
-  data[base+name]=new Blob(blobs,{type:name.endsWith('wasm')?'application/wasm':'application/octet-stream'})
-  buffers[name]=null
+  data[name.replace('index',config.executable)]=new Blob(blobs,{type:name.endsWith('wasm')?'application/wasm':'application/octet-stream'})
  }
  await session
  stage='engine'
  message.textContent=t('Starting the game…','بنبدأ اللعبة…')
- const script=document.createElement('script')
- script.src=base+'index.js'
- await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;document.head.append(script)})
- const original=window.fetch
- window.fetch=(url,opt)=>{
-  const u=new URL(url.url||url,location.href)
-  const blob=u.origin===location.origin&&data[u.pathname]
-  if(blob){delete data[u.pathname];return Promise.resolve(new Response(blob,{headers:{'Content-Length':blob.size}}))}
-  return get(url,opt)
- }
- try{
-  const maxDpr=isMobile?1:1.25
-  if((window.devicePixelRatio||1)>maxDpr){
-   try{Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>maxDpr})}catch{}
-  }
-  const canvas=document.querySelector('canvas')
-  await new Engine({...config,canvas,canvasResizePolicy:1}).startGame()
-  loading.hidden=true
+ await startEngine(config,data)
   startedAt=performance.now()
   const p=currentProgress()
   track('game_start',{gameId:GAME_ID,loadMs:Math.round(startedAt-loadStart),doneCount:p.doneCount,signedIn:getSession().signedIn})
-  updateMobileGates()
-  canvas.focus()
- }finally{window.fetch=original}
+
 }
 play().catch(error=>{
  console.error(String(error))

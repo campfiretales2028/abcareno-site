@@ -1,6 +1,17 @@
-import {connect,getSession,t} from './account.js'
-import {initAnalytics,track,getReferrerHost} from './analytics.js'
-import {openFeedbackModal} from './feedback.js'
+import {connect,getSession,t} from './account.js?v=be47ea62c538c6cf0e2d'
+import {initAnalytics,track,getReferrerHost} from './analytics.js?v=be47ea62c538c6cf0e2d'
+import {openFeedbackModal} from './feedback.js?v=be47ea62c538c6cf0e2d'
+fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+ if(!d?.v)return
+ const prev=localStorage.getItem('studio-build-ver')
+ if(prev&&prev!==d.v&&!sessionStorage.getItem('studio-reloaded-'+d.v)){
+  sessionStorage.setItem('studio-reloaded-'+d.v,'1')
+  localStorage.setItem('studio-build-ver',d.v)
+  location.reload()
+  return
+ }
+ localStorage.setItem('studio-build-ver',d.v)
+}).catch(()=>{})
 const q=s=>document.querySelector(s)
 q('#menu').onclick=()=>q('#menu').setAttribute('aria-expanded',q('nav').classList.toggle('open'))
 const link=q('[data-language]')
