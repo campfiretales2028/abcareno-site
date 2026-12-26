@@ -48,6 +48,8 @@ if(slot&&ads?.approved===true&&/^ca-pub-\d{16}$/.test(ads.client)&&/^\d+$/.test(
   const script=document.createElement('script')
   script.async=true
   script.crossOrigin='anonymous'
+  script.dataset.tagForChildDirectedTreatment='1'
+  ;(window.adsbygoogle=window.adsbygoogle||[]).requestNonPersonalizedAds=1
   script.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ads.client
   script.onerror=()=>slot.hidden=true
   script.onload=()=>{(window.adsbygoogle=window.adsbygoogle||[]).push({})}
