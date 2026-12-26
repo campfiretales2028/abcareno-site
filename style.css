@@ -112,8 +112,11 @@ dialog.feedback-dialog .fb-send:disabled{opacity:.45;cursor:not-allowed;transfor
 .rotate-icon{font-size:52px;animation:tilt 1.8s ease-in-out infinite alternate}
 @keyframes tilt{from{transform:rotate(-90deg)}to{transform:rotate(0deg)}}
 #rotate-gate{z-index:6}
+@media(hover:none) and (pointer:coarse) and (orientation:portrait){
+  body.play[data-mobile-orientation="landscape"] #rotate-gate{display:flex!important}
+}
 @media(hover:none) and (pointer:coarse) and (orientation:landscape){
-  body.play #rotate-gate{display:flex!important}
+  body.play[data-mobile-orientation="portrait"] #rotate-gate{display:flex!important}
 }
 #loading img{height:min(20vh,110px);border-radius:20%}
 #loading strong{font-size:30px}
