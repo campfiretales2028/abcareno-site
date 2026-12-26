@@ -7,8 +7,33 @@ const back=document.querySelector('#back'), rateBtn=document.querySelector('#rat
 const from=new URLSearchParams(location.search).get('from')
 if(['games','games/abqareno'].includes(from))back.href='/'+lang+'/'+from+'/'
 const player=document.querySelector('.player'),expand=document.querySelector('#expand')
-expand.hidden=!document.fullscreenEnabled
-expand.onclick=()=>document.fullscreenElement?document.exitFullscreen():player.requestFullscreen()
+const fsGate=document.querySelector('#fs-gate'),enterFsBtn=document.querySelector('#enter-fs'),rotateGate=document.querySelector('#rotate-gate')
+const isMobile=matchMedia('(hover:none) and (pointer:coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')
+const fsSupported=!!(player.requestFullscreen||player.webkitRequestFullscreen)
+const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+async function enterMobileFullscreen(){
+ try{
+  if(player.requestFullscreen)await player.requestFullscreen({navigationUI:'hide'})
+  else if(player.webkitRequestFullscreen)await player.webkitRequestFullscreen()
+ }catch{}
+ try{await screen.orientation?.lock?.('portrait')}catch{}
+ updateMobileGates()
+ document.querySelector('#canvas')?.focus()
+}
+function updateMobileGates(){
+ if(!isMobile)return
+ const landscape=window.innerWidth>window.innerHeight
+ if(rotateGate)rotateGate.hidden=!landscape
+ const gameReady=loading.hidden
+ if(fsGate)fsGate.hidden=!gameReady||landscape||!fsSupported||inFullscreen()
+}
+if(enterFsBtn)enterFsBtn.onclick=enterMobileFullscreen
+document.addEventListener('fullscreenchange',updateMobileGates)
+document.addEventListener('webkitfullscreenchange',updateMobileGates)
+window.addEventListener('resize',updateMobileGates)
+window.addEventListener('orientationchange',updateMobileGates)
+expand.hidden=!fsSupported
+expand.onclick=()=>inFullscreen()?(document.exitFullscreen?.()||document.webkitExitFullscreen?.()):enterMobileFullscreen()
 retry.onclick=()=>location.reload()
 const base='/game/'+lang+'/'
 const get=window.fetch.bind(window)
@@ -120,6 +145,7 @@ async function play(){
   startedAt=performance.now()
   const p=currentProgress()
   track('game_start',{gameId:GAME_ID,loadMs:Math.round(startedAt-loadStart),doneCount:p.doneCount,signedIn:getSession().signedIn})
+  updateMobileGates()
   canvas.focus()
  }finally{window.fetch=original}
 }
