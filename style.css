@@ -103,8 +103,18 @@ dialog.feedback-dialog .fb-tag.active{background:var(--teal);color:#fff;border-c
 .fb-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 dialog.feedback-dialog .fb-send:disabled{opacity:.45;cursor:not-allowed;transform:none}
 .stage{flex:1;position:relative;min-height:0;overflow:hidden;background:#020716}
-#canvas,#loading{position:absolute;inset:0;width:100%!important;height:100%!important;border:none;outline:0;touch-action:none}
-#loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#0613329c,#061332fa),url(/art/tree.jpg) center/cover}
+#canvas,#loading,.mobile-gate{position:absolute;inset:0;width:100%!important;height:100%!important;border:none;outline:0;touch-action:none}
+#loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#0613329c,#061332fa),url(/art/tree.jpg) center/cover;z-index:2}
+.mobile-gate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#041126f2;backdrop-filter:blur(6px);z-index:4}
+.mobile-gate img{height:min(16vh,88px);border-radius:20%}
+.mobile-gate strong{font-size:24px;color:#fff2cd}
+.mobile-gate p{margin:0;max-width:320px;color:#c9daf6;font-size:15px}
+.rotate-icon{font-size:52px;animation:tilt 1.8s ease-in-out infinite alternate}
+@keyframes tilt{from{transform:rotate(-90deg)}to{transform:rotate(0deg)}}
+#rotate-gate{z-index:6}
+@media(hover:none) and (pointer:coarse) and (orientation:landscape){
+  body.play #rotate-gate{display:flex!important}
+}
 #loading img{height:min(20vh,110px);border-radius:20%}
 #loading strong{font-size:30px}
 progress{accent-color:#ffcc5c;width:min(70%,360px)}
