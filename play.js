@@ -4,8 +4,12 @@ import {openFeedbackModal} from './feedback.js'
 const GAME_ID='abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
 const back=document.querySelector('#back'), rateBtn=document.querySelector('#rate')
+const gateExit=document.querySelector('#gate-exit'), gateRate=document.querySelector('#gate-rate')
 const from=new URLSearchParams(location.search).get('from')
-if(['games','games/abqareno'].includes(from))back.href='/'+lang+'/'+from+'/'
+if(['games','games/abqareno'].includes(from)){
+ back.href='/'+lang+'/'+from+'/'
+ if(gateExit)gateExit.href=back.href
+}
 const player=document.querySelector('.player'),expand=document.querySelector('#expand')
 const fsGate=document.querySelector('#fs-gate'),enterFsBtn=document.querySelector('#enter-fs'),rotateGate=document.querySelector('#rotate-gate')
 const isMobile=matchMedia('(hover:none) and (pointer:coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')
@@ -86,13 +90,13 @@ onSaveWrite((prev,next)=>{
   }
  }
 })
-if(rateBtn){
- rateBtn.onclick=()=>{
-  const p=currentProgress()
-  openFeedbackModal({gameId:GAME_ID,source:'toolbar',doneCount:p.doneCount,lastLevel:p.lastLevel,sessionSec:sessionSec(),uid:getSession().uid})
- }
+const openRate=()=>{
+ const p=currentProgress()
+ openFeedbackModal({gameId:GAME_ID,source:'toolbar',doneCount:p.doneCount,lastLevel:p.lastLevel,sessionSec:sessionSec(),uid:getSession().uid})
 }
-back.onclick=async e=>{
+if(rateBtn)rateBtn.onclick=openRate
+if(gateRate)gateRate.onclick=openRate
+const handleExit=async e=>{
  if(startedAt&&(sessionSec()>=30||completedNew>0)&&!hasRecentlyRated(GAME_ID)){
   e.preventDefault()
   const p=currentProgress()
@@ -103,6 +107,8 @@ back.onclick=async e=>{
  }
  sendExit()
 }
+back.onclick=handleExit
+if(gateExit)gateExit.onclick=handleExit
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')sendExit()})
 async function file(url){
  const response=await get(url,{signal:AbortSignal.timeout(90000)})

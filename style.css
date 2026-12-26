@@ -111,6 +111,12 @@ dialog.feedback-dialog .fb-send:disabled{opacity:.45;cursor:not-allowed;transfor
 .mobile-gate p{margin:0;max-width:320px;color:#c9daf6;font-size:15px}
 .rotate-icon{font-size:52px;animation:tilt 1.8s ease-in-out infinite alternate}
 @keyframes tilt{from{transform:rotate(-90deg)}to{transform:rotate(0deg)}}
+.player:fullscreen .tools,.player:-webkit-full-screen .tools{display:none}
+@media(hover:none) and (pointer:coarse){
+  body.play .tools{display:none}
+}
+.gate-links{display:flex;gap:18px;margin-top:6px;font-size:15px}
+.gate-links a,.gate-links button{color:var(--gold);text-decoration:underline;text-underline-offset:4px}
 #rotate-gate{z-index:6}
 @media(hover:none) and (pointer:coarse) and (orientation:portrait){
   body.play[data-mobile-orientation="landscape"] #rotate-gate{display:flex!important}
