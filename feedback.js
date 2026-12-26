@@ -1,5 +1,5 @@
-import {t} from './account.js'
-import {submitFeedback} from './analytics.js'
+import {t} from './account.js?v=ff2d72ac3a1eafb1b918'
+import {submitFeedback} from './analytics.js?v=ff2d72ac3a1eafb1b918'
 
 const RATINGS = [
   {value: 1, emoji: '😞', en: 'Very frustrated', ar: 'محبط جدًا'},

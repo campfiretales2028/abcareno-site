@@ -1,4 +1,4 @@
-import {clean,combine,empty,same,ids} from './save.js'
+import {clean,combine,empty,same,ids} from './save.js?v=ff2d72ac3a1eafb1b918'
 export const lang=document.documentElement.lang
 export const t=(en,ar)=>lang==='ar'?ar:en
 const modal=document.querySelector('#modal'),signin=document.querySelector('#signin'),toast=document.querySelector('#toast')
@@ -110,8 +110,6 @@ async function account(){
  if(!auth)return ask(t('Play as a guest','العب كضيف'),t('Google sign-in is unavailable in this preview. Progress stays in this browser.','دخول جوجل غير متاح في المعاينة. تقدّمك بيتحفظ على المتصفح ده.'),{ok:t('Continue','متابعة')})
  try{
   if(!auth.currentUser){
-   const go=await ask(t('Sign in with Google?','تسجيل الدخول بجوجل؟'),t('Signing in is optional — it only saves your progress so you can continue on other devices. You can always play free as a guest, and your progress stays on this device.','تسجيل الدخول اختياري — فايدته بس إنه يحفظ تقدّمك عشان تكمّل من أجهزة تانية. تقدر دايمًا تلعب مجانًا كضيف، وتقدّمك بيتحفظ على الجهاز ده.'),{go:t('Continue with Google','متابعة بجوجل'),cancel})
-   if(go!=='go')return
    const login=await A.signInWithPopup(auth,new A.GoogleAuthProvider())
    localStorage.setItem('studio-account','1');await enter(login.user,true)
    if(owner())signin.querySelector('span').textContent=t('Account','حسابي')
@@ -139,9 +137,9 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=ff2d72ac3a1eafb1b918',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || localStorage.getItem('studio-account'))){
-   const sdk=await timeout(import('./firebase.bundle.js'))
+   const sdk=await timeout(import('./firebase.bundle.js?v=ff2d72ac3a1eafb1b918'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)
