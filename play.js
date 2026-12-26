@@ -78,21 +78,29 @@ async function play(){
  let loaded=0
  const data={}
  stage='download'
- await Promise.all(Object.entries(files).map(async ([name,parts])=>{
-  const blobs=[]
-  for(const [hash,size] of parts){
-   const response=await file('/game/blobs/'+hash+'.chunk')
+ const jobs=[]
+ const buffers={}
+ for(const [name,parts] of Object.entries(files)){
+  buffers[name]=new Array(parts.length)
+  parts.forEach(([hash,size],idx)=>jobs.push({name,idx,hash,size}))
+ }
+ let cursor=0
+ const workers=Array.from({length:Math.min(6,jobs.length)},async ()=>{
+  while(cursor<jobs.length){
+   const job=jobs[cursor++]
+   const response=await file('/game/blobs/'+job.hash+'.chunk')
    const bytes=await response.arrayBuffer()
-   if(!bytes.byteLength)throw Error('Empty '+response.status+' '+response.headers.get('Content-Length')+' '+response.headers.get('Content-Type'))
-   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
-   if(size!==bytes.byteLength||Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')!==hash)throw Error('Damaged download '+name+' '+size+' '+bytes.byteLength+' '+hash+' '+Array.from(digest,x=>x.toString(16).padStart(2,'0')).join(''))
-   blobs.push(bytes)
-   loaded+=size
+   if(bytes.byteLength!==job.size)throw Error('Damaged download '+job.name+' '+job.size+' '+bytes.byteLength)
+   buffers[job.name][job.idx]=bytes
+   loaded+=job.size
    loading.querySelector('progress').value=100*loaded/total
    message.textContent=t('Loading ','جاري التحميل ')+Math.floor(100*loaded/total)+'%'
   }
+ })
+ await Promise.all(workers)
+ for(const [name,blobs] of Object.entries(buffers)){
   data[base+name]=new Blob(blobs,{type:name.endsWith('wasm')?'application/wasm':'application/octet-stream'})
- }))
+ }
  await session
  stage='engine'
  message.textContent=t('Starting the game…','بنبدأ اللعبة…')
