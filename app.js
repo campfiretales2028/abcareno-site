@@ -1,6 +1,6 @@
-import {connect,getSession,t} from './account.js?v=0c74dd25bc6b28ace107'
-import {initAnalytics,track,getReferrerHost} from './analytics.js?v=0c74dd25bc6b28ace107'
-import {openFeedbackModal} from './feedback.js?v=0c74dd25bc6b28ace107'
+import {connect,getSession,t} from './account.js?v=85e39d20217286c5164f'
+import {initAnalytics,track,getReferrerHost} from './analytics.js?v=85e39d20217286c5164f'
+import {openFeedbackModal} from './feedback.js?v=85e39d20217286c5164f'
 fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
  if(!d?.v)return
  const prev=localStorage.getItem('studio-build-ver')
