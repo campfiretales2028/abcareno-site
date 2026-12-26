@@ -154,7 +154,8 @@ async function play(){
  })
  stage='manifest'
  const {files,config}=await (await file(base+'manifest.json')).json()
- const total=Object.values(files).flat().reduce((n,x)=>n+x[1],0)
+ const canGzip=typeof DecompressionStream==='function'
+ const total=Object.values(files).flat().reduce((n,x)=>n+(canGzip&&x[2]?x[2]:x[1]),0)
  let loaded=0
  const data={}
  stage='download'
@@ -162,17 +163,20 @@ async function play(){
  const buffers={}
  for(const [name,parts] of Object.entries(files)){
   buffers[name]=new Array(parts.length)
-  parts.forEach(([hash,size],idx)=>jobs.push({name,idx,hash,size}))
+  parts.forEach((p,idx)=>jobs.push({name,idx,hash:p[0],size:p[1],gzSize:p[2]||0}))
  }
  let cursor=0
  const workers=Array.from({length:Math.min(6,jobs.length)},async ()=>{
   while(cursor<jobs.length){
    const job=jobs[cursor++]
-   const response=await file('/game/blobs/'+job.hash+'.chunk')
-   const bytes=await response.arrayBuffer()
+   const useGz=canGzip&&job.gzSize>0
+   const response=await file('/game/blobs/'+job.hash+(useGz?'.chunk.gz':'.chunk'))
+   const bytes=useGz&&response.body
+    ?await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    :await response.arrayBuffer()
    if(bytes.byteLength!==job.size)throw Error('Damaged download '+job.name+' '+job.size+' '+bytes.byteLength)
    buffers[job.name][job.idx]=bytes
-   loaded+=job.size
+   loaded+=useGz?job.gzSize:job.size
    loading.querySelector('progress').value=100*loaded/total
    message.textContent=t('Loading ','جاري التحميل ')+Math.floor(100*loaded/total)+'%'
   }
@@ -180,6 +184,7 @@ async function play(){
  await Promise.all(workers)
  for(const [name,blobs] of Object.entries(buffers)){
   data[base+name]=new Blob(blobs,{type:name.endsWith('wasm')?'application/wasm':'application/octet-stream'})
+  buffers[name]=null
  }
  await session
  stage='engine'
@@ -191,9 +196,14 @@ async function play(){
  window.fetch=(url,opt)=>{
   const u=new URL(url.url||url,location.href)
   const blob=u.origin===location.origin&&data[u.pathname]
-  return blob?Promise.resolve(new Response(blob,{headers:{'Content-Length':blob.size}})):get(url,opt)
+  if(blob){delete data[u.pathname];return Promise.resolve(new Response(blob,{headers:{'Content-Length':blob.size}}))}
+  return get(url,opt)
  }
  try{
+  const maxDpr=isMobile?1:1.25
+  if((window.devicePixelRatio||1)>maxDpr){
+   try{Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:()=>maxDpr})}catch{}
+  }
   const canvas=document.querySelector('canvas')
   await new Engine({...config,canvas,canvasResizePolicy:1}).startGame()
   loading.hidden=true
