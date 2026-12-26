@@ -1,4 +1,4 @@
-import {clean,combine,empty,same,ids} from './save.js?v=e34fa2cc59bdc8d23cf7'
+import {clean,combine,empty,same,ids} from './save.js?v=c97d9ac60db182ab8f07'
 export const lang=document.documentElement.lang
 export const t=(en,ar)=>lang==='ar'?ar:en
 const modal=document.querySelector('#modal'),signin=document.querySelector('#signin'),toast=document.querySelector('#toast')
@@ -137,9 +137,9 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json?v=e34fa2cc59bdc8d23cf7',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=c97d9ac60db182ab8f07',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || localStorage.getItem('studio-account'))){
-   const sdk=await timeout(import('./firebase.bundle.js?v=e34fa2cc59bdc8d23cf7'))
+   const sdk=await timeout(import('./firebase.bundle.js?v=c97d9ac60db182ab8f07'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)
