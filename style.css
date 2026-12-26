@@ -177,3 +177,20 @@ nav.open{display:flex;position:absolute;top:100%;inset-inline:0;background:#0715
 .motion.paused:before,.motion.paused:after{animation-play-state:paused}
 @keyframes fall{to{background-position:50% 183.333%}}
 @keyframes drift{to{transform:translate(8%,-11%)}}
+
+/* social links, coming-soon card, compact feature, facts, loading note */
+.social{display:flex;gap:12px;align-items:center}
+.social a{display:grid;place-items:center;width:40px;height:40px;border:1px solid #90a7cf66;border-radius:50%;color:var(--gold);transition:transform .2s,background .2s}
+.social a:hover{background:#ffd27722;transform:translateY(-2px)}
+.social svg{width:19px;height:19px}
+.copy .social a{border-color:#d5c3a3;color:var(--teal);background:#fffcf4}
+.feature.compact .spotlight{padding-block:clamp(20px,2.4vw,36px)}
+.feature.compact .cover img{aspect-ratio:2.4}
+.feature.compact .info h1{font-size:clamp(32px,3.6vw,52px)}
+.card.soon .soon-art{position:relative;display:grid;place-items:center;aspect-ratio:2;background:radial-gradient(ellipse at 50% 40%,#163767,#071530)}
+.card.soon .soon-art img{width:34%;aspect-ratio:auto;object-fit:contain}
+.card.soon .soon-art span{position:absolute;top:14px;inset-inline-start:14px;background:linear-gradient(#ffe498,#ffbf43);color:#162342;font-weight:bold;padding:3px 16px;border-radius:50px;font-size:14px}
+.facts{padding-inline-start:22px}
+.facts li{margin-bottom:8px}
+#loading .load-note{color:#c1d0eb;font-size:14px;max-width:85%;text-align:center}
+#loading progress{direction:ltr}

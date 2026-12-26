@@ -110,6 +110,8 @@ async function account(){
  if(!auth)return ask(t('Play as a guest','العب كضيف'),t('Google sign-in is unavailable in this preview. Progress stays in this browser.','دخول جوجل غير متاح في المعاينة. تقدّمك بيتحفظ على المتصفح ده.'),{ok:t('Continue','متابعة')})
  try{
   if(!auth.currentUser){
+   const go=await ask(t('Sign in with Google?','تسجيل الدخول بجوجل؟'),t('Signing in is optional — it only saves your progress so you can continue on other devices. You can always play free as a guest, and your progress stays on this device.','تسجيل الدخول اختياري — فايدته بس إنه يحفظ تقدّمك عشان تكمّل من أجهزة تانية. تقدر دايمًا تلعب مجانًا كضيف، وتقدّمك بيتحفظ على الجهاز ده.'),{go:t('Continue with Google','متابعة بجوجل'),cancel})
+   if(go!=='go')return
    const login=await A.signInWithPopup(auth,new A.GoogleAuthProvider())
    localStorage.setItem('studio-account','1');await enter(login.user,true)
    if(owner())signin.querySelector('span').textContent=t('Account','حسابي')
