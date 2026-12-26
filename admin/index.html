@@ -1,0 +1,132 @@
+<!doctype html><html lang="en" dir="ltr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin Panel · Abcareno Studios</title>
+<meta name="theme-color" content="#061228"><link rel="icon" href="/art/mark.png"><link rel="stylesheet" href="/admin.css">
+</head><body>
+<header class="topbar"><div class="topbar-inner">
+  <a class="brand" href="/en/"><img src="/art/mark.png" alt="">Abcareno Studios <span>Admin</span></a>
+  <div id="controls" class="controls" hidden>
+    <select id="f-range" aria-label="Date range">
+      <option value="7">Last 7 days</option>
+      <option value="30" selected>Last 30 days</option>
+      <option value="90">Last 90 days</option>
+      <option value="0">All time</option>
+    </select>
+    <select id="f-game" aria-label="Game filter"></select>
+    <label class="toggle"><input id="f-dev" type="checkbox"> Include Dev</label>
+    <button id="btn-refresh" class="ctrl" type="button">Refresh</button>
+    <button id="btn-csv" class="ctrl" type="button">Export CSV</button>
+    <button id="btn-json" class="ctrl" type="button">Export JSON</button>
+    <span id="user-email" class="user-pill"></span>
+    <button id="btn-signout" class="ctrl danger" type="button">Sign out</button>
+  </div>
+</div></header>
+
+<section id="gate" class="gate">
+  <img src="/art/mark.png" alt="Abcareno Studios">
+  <h1>Loading Admin Panel…</h1>
+  <p>Connecting to Firebase Authentication.</p>
+</section>
+
+<main id="dashboard" class="dash" hidden>
+  <div class="status-bar"><span id="status-text">Ready</span></div>
+
+  <section id="kpi-grid" class="kpi-grid" aria-label="Key metrics"></section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Actionable Insights · What to Improve</h2><small>Automated diagnostics from traffic, progression &amp; satisfaction</small></div>
+    <div id="insights" class="insights-grid"></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Daily Visitors &amp; Game Starts</h2>
+      <div class="legend"><span><i style="background:#37d5c6"></i>Unique Visitors</span><span><i style="background:#ffd277"></i>Game Starts</span></div>
+    </div>
+    <div id="trend-chart"></div>
+  </section>
+
+  <section class="grid-2">
+    <div class="panel">
+      <div class="panel-head"><h2>Game Progress Funnel (Abqareno)</h2><small>Players completing each level (events &amp; cloud saves)</small></div>
+      <div id="funnel-bars"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Checkpoint Drop-off Hotspots</h2><small>Where players pause or stop most often</small></div>
+      <div id="checkpoint-bars"></div>
+      <div class="panel-head" style="margin-top:8px"><h2>Play Session Duration</h2><small>Distribution of play length</small></div>
+      <div id="session-bars"></div>
+    </div>
+  </section>
+
+  <section class="grid-2-eq">
+    <div class="panel">
+      <div class="panel-head"><h2>Player Satisfaction (1–5★)</h2><small>Rating breakdown &amp; segments</small></div>
+      <div id="rating-bars"></div>
+      <div id="sat-segments"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Feedback Tags &amp; Sentiment</h2><small>What players love vs. what frustrates them</small></div>
+      <div id="tag-cloud" class="tag-list"></div>
+      <div class="panel-head" style="margin-top:8px"><h2>Signed-In Cloud Saves Progress</h2><small>Levels completed per account</small></div>
+      <div id="saves-bars"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Player Feedback Feed</h2><small id="fb-count-label"></small></div>
+    <div class="fb-filters">
+      <select id="fb-rating" aria-label="Filter by rating">
+        <option value="all">All ratings</option>
+        <option value="low">Low (1–3★)</option>
+        <option value="high">Positive (4–5★)</option>
+        <option value="5">5★ only</option>
+        <option value="4">4★ only</option>
+        <option value="3">3★ only</option>
+        <option value="2">2★ only</option>
+        <option value="1">1★ only</option>
+      </select>
+      <select id="fb-tag" aria-label="Filter by tag">
+        <option value="all">All tags</option>
+        <option value="fun">Fun!</option>
+        <option value="great_art">Great art</option>
+        <option value="educational">Learned something</option>
+        <option value="too_hard">Too hard</option>
+        <option value="too_easy">Too easy</option>
+        <option value="confusing">Confusing</option>
+        <option value="lag_bug">Lag or bug</option>
+      </select>
+      <select id="fb-lang" aria-label="Filter by language">
+        <option value="all">All languages</option>
+        <option value="en">English</option>
+        <option value="ar">Arabic</option>
+      </select>
+      <input id="fb-search" type="search" placeholder="Search comments…">
+    </div>
+    <div id="fb-list" class="fb-list"></div>
+  </section>
+
+  <section class="grid-3">
+    <div class="panel">
+      <div class="panel-head"><h2>Top Pages</h2><small>Views &amp; unique visitors</small></div>
+      <div class="table-wrap"><table><thead><tr><th>Path</th><th class="num">Views</th><th class="num">Visitors</th></tr></thead><tbody id="pages-body"></tbody></table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Audience Breakdown</h2><small>Language &amp; device</small></div>
+      <div id="lang-bars"></div>
+      <div id="device-bars" style="margin-top:8px"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Top Referrers</h2><small>External sources</small></div>
+      <div class="table-wrap"><table><thead><tr><th>Source</th><th class="num">Visitors</th></tr></thead><tbody id="ref-body"></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Recent Game Load Errors</h2><small>Latest 30 startup or download failures</small></div>
+    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Stage</th><th>Device / Lang</th><th>Message</th></tr></thead><tbody id="errors-body"></tbody></table></div>
+  </section>
+</main>
+<script type="module" src="/admin.js"></script>
+</body></html>
