@@ -1,5 +1,5 @@
 import {connect,getSession,onSaveWrite,t,lang} from './account.js'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,getPlayerSettings} from './analytics.js'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,getPlayerSettings,submitFeedback} from './analytics.js'
 import {openFeedbackModal} from './feedback.js'
 const GAME_ID='abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
@@ -74,12 +74,39 @@ function sendExit(){
  const p=currentProgress()
  track('game_exit',{gameId:GAME_ID,sessionSec:sessionSec(),doneCount:p.doneCount,completedNew,level:p.lastLevel||undefined})
 }
+let quickRateShown=false
+function showQuickRate(doneCount,lastLevel){
+ if(quickRateShown||hasRecentlyRated(GAME_ID))return
+ quickRateShown=true
+ const bar=document.createElement('div')
+ bar.id='quick-rate'
+ bar.setAttribute('role','region')
+ bar.innerHTML=`<span>${t('Nice work! Enjoying the game?','أحسنت! إيه رأيك في اللعبة؟')}</span>`
+ for(const [val,emoji] of [[1,'😞'],[3,'😐'],[4,'🙂'],[5,'🤩']]){
+  const b=document.createElement('button')
+  b.type='button';b.textContent=emoji;b.setAttribute('aria-label',val+'/5')
+  b.onclick=async ()=>{
+   bar.remove()
+   await submitFeedback({gameId:GAME_ID,rating:val,tags:val>=4?['fun']:[],doneCount,lastLevel,sessionSec:sessionSec(),source:'toolbar',uid:getSession().uid})
+   const toast=document.querySelector('#toast')
+   if(toast){toast.hidden=false;toast.textContent=t('Thanks for your rating!','شكرًا على تقييمك!');setTimeout(()=>toast.hidden=true,3000)}
+  }
+  bar.append(b)
+ }
+ const close=document.createElement('button')
+ close.type='button';close.className='qr-close';close.textContent='✕'
+ close.onclick=()=>bar.remove()
+ bar.append(close)
+ player.append(bar)
+ setTimeout(()=>bar.remove(),15000)
+}
 onSaveWrite((prev,next)=>{
  const prevDone=new Set(prev?.done||[])
  for(const lvl of next?.done||[]){
   if(!prevDone.has(lvl)){
    completedNew++
    track('level_complete',{gameId:GAME_ID,level:lvl,doneCount:next.done.length,sessionSec:sessionSec()})
+   if(prevDone.size===0)setTimeout(()=>showQuickRate(next.done.length,lvl),1200)
   }
  }
  if(next?.cp?.id){
