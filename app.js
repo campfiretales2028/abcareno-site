@@ -4,7 +4,7 @@ import {openFeedbackModal} from './feedback.js'
 const q=s=>document.querySelector(s)
 q('#menu').onclick=()=>q('#menu').setAttribute('aria-expanded',q('nav').classList.toggle('open'))
 const link=q('[data-language]')
-link.onclick=()=>{try{localStorage.setItem('language',link.dataset.language)}catch{}}
+if(link)link.onclick=()=>{try{localStorage.setItem('language',link.dataset.language)}catch{}}
 const sky=q('.motion')
 if(sky){
  for(let n=0;n<42;n++){

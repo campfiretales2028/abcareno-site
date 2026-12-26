@@ -56,7 +56,7 @@ function showGate({title, body, showSignIn = false, showSignOut = false, setupEm
     <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
       ${showSignIn ? '<button id="gate-signin" class="ctrl primary">Sign in with Google</button>' : ''}
       ${showSignOut ? '<button id="gate-signout" class="ctrl">Sign out</button>' : ''}
-      <a class="ctrl" href="/en/">Back to site</a>
+      <a class="ctrl" href="/">Back to site</a>
     </div>
   `
   const inBtn = $('#gate-signin')
