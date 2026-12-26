@@ -143,6 +143,26 @@ export function markRated(gameId = 'abqareno') {
   } catch {}
 }
 
+export async function getPlayerSettings() {
+  const defaults = {mobileOrientation: 'landscape', mobileFullscreen: true}
+  try {
+    const ok = await readyPromise
+    if (!ok || !dbRef || !sdkRef) return defaults
+    const snap = await Promise.race([
+      sdkRef.getDoc(sdkRef.doc(dbRef, 'settings', 'player')),
+      new Promise((_, reject) => setTimeout(() => reject(Error('timeout')), 2500))
+    ])
+    if (!snap.exists()) return defaults
+    const d = snap.data() || {}
+    return {
+      mobileOrientation: ['landscape', 'portrait', 'any'].includes(d.mobileOrientation) ? d.mobileOrientation : defaults.mobileOrientation,
+      mobileFullscreen: typeof d.mobileFullscreen === 'boolean' ? d.mobileFullscreen : defaults.mobileFullscreen
+    }
+  } catch {
+    return defaults
+  }
+}
+
 export async function submitFeedback({
   gameId = 'abqareno',
   rating,

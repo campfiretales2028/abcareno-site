@@ -1,5 +1,5 @@
 import {connect,getSession,onSaveWrite,t,lang} from './account.js'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated} from './analytics.js'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,getPlayerSettings} from './analytics.js'
 import {openFeedbackModal} from './feedback.js'
 const GAME_ID='abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
@@ -11,22 +11,43 @@ const fsGate=document.querySelector('#fs-gate'),enterFsBtn=document.querySelecto
 const isMobile=matchMedia('(hover:none) and (pointer:coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')
 const fsSupported=!!(player.requestFullscreen||player.webkitRequestFullscreen)
 const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement)
+let playerSettings={mobileOrientation:'landscape',mobileFullscreen:true}
+function applyPlayerSettings(s){
+ playerSettings=s
+ document.body.dataset.mobileOrientation=s.mobileOrientation
+ if(rotateGate){
+  const isLand=s.mobileOrientation==='landscape'
+  const titleEl=rotateGate.querySelector('strong'),bodyEl=rotateGate.querySelector('p')
+  if(titleEl)titleEl.textContent=isLand?t('Turn your phone sideways','لف الموبايل بالعرض'):t('Hold your phone upright','امسك الموبايل بالطول')
+  if(bodyEl)bodyEl.textContent=isLand?t('Please rotate your device to landscape mode to continue playing.','من فضلك لف الموبايل بالعرض عشان تكمّل اللعب.'):t('Please rotate your device to portrait mode to continue playing.','من فضلك لف الموبايل بالطول عشان تكمّل اللعب.')
+ }
+ if(fsGate){
+  const isLand=s.mobileOrientation==='landscape',isPort=s.mobileOrientation==='portrait'
+  const titleEl=fsGate.querySelector('strong')
+  if(titleEl)titleEl.textContent=isLand?t('Full-screen landscape mode','اللعب بملء الشاشة بالعرض'):isPort?t('Full-screen portrait mode','اللعب بملء الشاشة بالطول'):t('Full-screen mode','اللعب بملء الشاشة')
+ }
+ updateMobileGates()
+}
 async function enterMobileFullscreen(){
  try{
   if(player.requestFullscreen)await player.requestFullscreen({navigationUI:'hide'})
   else if(player.webkitRequestFullscreen)await player.webkitRequestFullscreen()
  }catch{}
- try{await screen.orientation?.lock?.('portrait')}catch{}
+ if(playerSettings.mobileOrientation!=='any'){
+  try{await screen.orientation?.lock?.(playerSettings.mobileOrientation)}catch{}
+ }
  updateMobileGates()
  document.querySelector('#canvas')?.focus()
 }
 function updateMobileGates(){
  if(!isMobile)return
- const landscape=window.innerWidth>window.innerHeight
- if(rotateGate)rotateGate.hidden=!landscape
+ const isLandscape=window.innerWidth>window.innerHeight
+ const wrongOrient=(playerSettings.mobileOrientation==='landscape'&&!isLandscape)||(playerSettings.mobileOrientation==='portrait'&&isLandscape)
+ if(rotateGate)rotateGate.hidden=!wrongOrient
  const gameReady=loading.hidden
- if(fsGate)fsGate.hidden=!gameReady||landscape||!fsSupported||inFullscreen()
+ if(fsGate)fsGate.hidden=!gameReady||wrongOrient||!playerSettings.mobileFullscreen||!fsSupported||inFullscreen()
 }
+applyPlayerSettings(playerSettings)
 if(enterFsBtn)enterFsBtn.onclick=enterMobileFullscreen
 document.addEventListener('fullscreenchange',updateMobileGates)
 document.addEventListener('webkitfullscreenchange',updateMobileGates)
@@ -91,10 +112,11 @@ async function file(url){
 async function play(){
  const loadStart=performance.now()
  message.textContent=t('Preparing your adventure…','بنجهّز المغامرة…')
- const session=connect(document.querySelector('#sync')).then(cfg=>{
+ const session=connect(document.querySelector('#sync')).then(async cfg=>{
   const s=getSession()
   initAnalytics(cfg,s)
   track('page_view',{path:location.pathname,ref:getReferrerHost(),gameId:GAME_ID,signedIn:s.signedIn})
+  applyPlayerSettings(await getPlayerSettings())
   return cfg
  })
  stage='manifest'

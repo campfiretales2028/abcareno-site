@@ -35,6 +35,22 @@
   <section id="kpi-grid" class="kpi-grid" aria-label="Key metrics"></section>
 
   <section class="panel">
+    <div class="panel-head"><h2>Game Player Settings (Live)</h2><small>Applies immediately to mobile players without redeploying</small></div>
+    <div class="controls">
+      <label class="toggle">Mobile orientation:
+        <select id="set-orient" aria-label="Mobile orientation">
+          <option value="landscape" selected>Landscape only (Recommended)</option>
+          <option value="portrait">Portrait only</option>
+          <option value="any">Any orientation</option>
+        </select>
+      </label>
+      <label class="toggle"><input id="set-fs" type="checkbox" checked> Require full screen on mobile</label>
+      <button id="btn-save-settings" class="ctrl primary" type="button">Save settings</button>
+      <span id="settings-msg" class="user-pill"></span>
+    </div>
+  </section>
+
+  <section class="panel">
     <div class="panel-head"><h2>Actionable Insights · What to Improve</h2><small>Automated diagnostics from traffic, progression &amp; satisfaction</small></div>
     <div id="insights" class="insights-grid"></div>
   </section>

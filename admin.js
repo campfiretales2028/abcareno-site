@@ -99,12 +99,18 @@ async function fetchData() {
 
   const qFeedback = sdk.query(feedbackRef, sdk.orderBy('ts', 'desc'), sdk.limit(2000))
   const qSaves = sdk.query(savesRef, sdk.limit(2000))
+  const settingsRef = sdk.doc(db, 'settings', 'player')
 
-  const [evSnap, fbSnap, svSnap] = await Promise.all([
+  const [evSnap, fbSnap, svSnap, setSnap] = await Promise.all([
     sdk.getDocs(qEvents),
     sdk.getDocs(qFeedback),
-    sdk.getDocs(qSaves)
+    sdk.getDocs(qSaves),
+    sdk.getDoc(settingsRef).catch(() => null)
   ])
+
+  const playerSet = setSnap?.exists?.() ? setSnap.data() : {mobileOrientation: 'landscape', mobileFullscreen: true}
+  if ($('#set-orient')) $('#set-orient').value = ['landscape', 'portrait', 'any'].includes(playerSet.mobileOrientation) ? playerSet.mobileOrientation : 'landscape'
+  if ($('#set-fs')) $('#set-fs').checked = playerSet.mobileFullscreen !== false
 
   rawData = {
     events: evSnap.docs.map(d => ({id: d.id, ...d.data()})),
@@ -470,6 +476,27 @@ function bindControls() {
   $('#fb-tag').onchange = e => { state.fbTag = e.target.value; if (lastMetrics) renderFeedbackFeed(lastMetrics.filteredFeedback) }
   $('#fb-lang').onchange = e => { state.fbLang = e.target.value; if (lastMetrics) renderFeedbackFeed(lastMetrics.filteredFeedback) }
   $('#fb-search').oninput = e => { state.fbQuery = e.target.value; if (lastMetrics) renderFeedbackFeed(lastMetrics.filteredFeedback) }
+
+  const saveSetBtn = $('#btn-save-settings')
+  if (saveSetBtn) {
+    saveSetBtn.onclick = async () => {
+      const msg = $('#settings-msg')
+      saveSetBtn.disabled = true
+      msg.textContent = 'Saving…'
+      try {
+        await sdk.setDoc(sdk.doc(db, 'settings', 'player'), {
+          mobileOrientation: $('#set-orient').value,
+          mobileFullscreen: $('#set-fs').checked,
+          updatedAt: sdk.serverTimestamp()
+        })
+        msg.textContent = 'Saved! Live immediately for all mobile players.'
+      } catch (err) {
+        msg.textContent = 'Error: ' + (err?.message || err)
+      } finally {
+        saveSetBtn.disabled = false
+      }
+    }
+  }
 }
 
 async function checkAuthAndLoad() {
