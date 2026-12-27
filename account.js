@@ -1,4 +1,4 @@
-import {clean,combine,empty,same,ids} from './save.js?v=85e39d20217286c5164f'
+import {clean,combine,empty,same,ids} from './save.js?v=6cb6f7182199a0848bb8'
 export const lang=document.documentElement.lang
 export const t=(en,ar)=>lang==='ar'?ar:en
 const modal=document.querySelector('#modal'),signin=document.querySelector('#signin'),toast=document.querySelector('#toast')
@@ -55,6 +55,27 @@ async function choose(a,b){
  return combine(a,b,pick)
 }
 function owner(){return auth?.currentUser&&key==='abqareno:'+auth.currentUser.uid}
+function calcAbqarenoScore(data){
+ const done=data?.done?.length||0
+ return done*100+(done===6?100:0)
+}
+async function syncLeaderboard(data){
+ if(!owner()||!db||!F?.setDoc)return
+ try{
+  const user=auth.currentUser
+  const rawName=(user.displayName||user.email?.split('@')[0]||'Player').trim()
+  const name=rawName.slice(0,30)||'Player'
+  const done=data?.done?.length||0
+  const score=calcAbqarenoScore(data)
+  await F.setDoc(F.doc(db,'leaderboard',user.uid),{
+   name,
+   totalScore:score,
+   gamesCount:done>0?1:0,
+   games:{abqareno:{score,done}},
+   updatedAt:F.serverTimestamp()
+  })
+ }catch{}
+}
 async function push(){
  if(!owner()||writing||paused||!record.dirty)return
  writing=true
@@ -70,6 +91,7 @@ async function push(){
    record={...record,rev:before.rev+1,dirty:record!==before}
    persist()
   }
+  syncLeaderboard(record.data)
   status(t('Synced','تمت المزامنة'))
  }catch(e){
   paused=e.message==='conflict'
@@ -104,7 +126,10 @@ async function enter(user,includeGuest){
  record={data:next,rev,dirty:!same(next,remote)}
  persist()
  if(record.dirty)push()
- else if(sync)status(t('Synced','تمت المزامنة'))
+ else{
+  if(next.done.length>0)syncLeaderboard(next)
+  if(sync)status(t('Synced','تمت المزامنة'))
+ }
 }
 async function account(){
  if(!auth)return ask(t('Play as a guest','العب كضيف'),t('Google sign-in is unavailable in this preview. Progress stays in this browser.','دخول جوجل غير متاح في المعاينة. تقدّمك بيتحفظ على المتصفح ده.'),{ok:t('Continue','متابعة')})
@@ -124,6 +149,7 @@ async function account(){
     if((snap.data()?.rev??0)!==record.rev)throw Error('conflict')
     tx.delete(ref)
    })
+   try{await F.deleteDoc(F.doc(db,'leaderboard',auth.currentUser.uid))}catch{}
    localStorage.removeItem(key)
   }
   await A.signOut(auth);localStorage.removeItem('studio-account');location.reload()
@@ -137,9 +163,9 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json?v=85e39d20217286c5164f',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=6cb6f7182199a0848bb8',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || localStorage.getItem('studio-account'))){
-   const sdk=await timeout(import('./firebase.bundle.js?v=85e39d20217286c5164f'))
+   const sdk=await timeout(import('./firebase.bundle.js?v=6cb6f7182199a0848bb8'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)
