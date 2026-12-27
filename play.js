@@ -28,7 +28,17 @@ expand.onclick=async()=>{
   }
  }catch{/* Fullscreen is optional. */}
 }
-if(matchMedia('(pointer:coarse)').matches)lockLandscape()
+const isTouch=matchMedia('(pointer:coarse)').matches
+if(isTouch){
+ lockLandscape()
+ const autoFs=()=>{
+  if(!fullscreen()){
+   const req=root.requestFullscreen?root.requestFullscreen({navigationUI:'hide'}):root.webkitRequestFullscreen?.()
+   Promise.resolve(req).then(lockLandscape).catch(()=>{})
+  }
+ }
+ addEventListener('pointerdown',autoFs,{once:true,passive:true})
+}
 const frame=document.querySelector('#game-view')
 const base='/game/'+lang+'/'
 let build
@@ -48,13 +58,29 @@ async function startEngine(config,data){
  const win=frame.contentWindow,doc=frame.contentDocument
  win.studioSave=window.studioSave
  doc.documentElement.lang=lang
- doc.body.style.cssText='margin:0;overflow:hidden;background:#020716'
+ doc.documentElement.style.cssText='margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#020716'
+ doc.body.style.cssText='margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#020716'
+ const fit=doc.createElement('style')
+ fit.textContent='html,body,#canvas{width:100%!important;height:100%!important;margin:0;padding:0;display:block;overflow:hidden;touch-action:none}'
+ doc.head.append(fit)
  const canvas=doc.createElement('canvas')
  canvas.id='canvas'
  canvas.tabIndex=0
  canvas.setAttribute('aria-label',frame.title)
- canvas.style.cssText='display:block;width:100vw;height:100vh;touch-action:none;outline:0'
+ canvas.style.cssText='display:block;width:100%;height:100%;touch-action:none;outline:0'
  doc.body.append(canvas)
+ if(isTouch){
+  doc.addEventListener('pointerdown',()=>{
+   if(!fullscreen()){
+    const req=root.requestFullscreen?root.requestFullscreen({navigationUI:'hide'}):root.webkitRequestFullscreen?.()
+    Promise.resolve(req).then(lockLandscape).catch(()=>{})
+   }
+  },{once:true,passive:true})
+ }
+ const syncResize=()=>win.dispatchEvent(new win.Event('resize'))
+ addEventListener('resize',syncResize)
+ addEventListener('orientationchange',()=>setTimeout(syncResize,120))
+ window.visualViewport?.addEventListener('resize',syncResize)
  const script=doc.createElement('script')
  script.src=config.executable+'.js?v='+(build||Date.now())
  await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;doc.head.append(script)})

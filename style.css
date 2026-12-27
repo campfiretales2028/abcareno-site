@@ -238,7 +238,8 @@ nav.open{display:flex;position:absolute;top:100%;inset-inline:0;background:#0715
 
 /* Rotate the entire viewport, including controls, before the game starts. */
 body.play{overscroll-behavior:none}
-.player:fullscreen .tools,.player:-webkit-full-screen .tools{display:none}
+body.play .player{position:fixed;inset:0;width:100%;height:100vh;height:100dvh}
+:fullscreen .tools,:-webkit-full-screen .tools,.player:fullscreen .tools,.player:-webkit-full-screen .tools{display:none}
 @media(hover:none) and (pointer:coarse){
  body.play .tools{display:none}
 }
