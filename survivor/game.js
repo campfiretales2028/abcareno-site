@@ -21,9 +21,63 @@ if(audio){
   addEventListener('pointerdown',unlock)
   addEventListener('keydown',unlock)
 }
-let muted=false
+let muted=false,noiseBuf=null
+function getNoise(){
+  if(noiseBuf||!audio)return noiseBuf
+  const len=audio.sampleRate*.6
+  noiseBuf=audio.createBuffer(1,len,audio.sampleRate)
+  const d=noiseBuf.getChannelData(0)
+  for(let i=0;i<len;i++)d[i]=Math.random()*2-1
+  return noiseBuf
+}
+function synthMummy(k){
+  if(!audio||audio.state!=='running')return
+  const now=audio.currentTime
+  const cd=k==='mummy_groan'?3.4:k==='mummy_die'?.13:.095
+  if(now-(lastSound[k]||0)<cd)return
+  lastSound[k]=now
+  const jitter=.9+Math.random()*.22
+  if(k==='mummy_hit'){
+    const osc=audio.createOscillator(),g=audio.createGain()
+    osc.type='triangle'
+    osc.frequency.setValueAtTime(165*jitter,now)
+    osc.frequency.exponentialRampToValueAtTime(58,now+.075)
+    g.gain.setValueAtTime(.18,now)
+    g.gain.exponentialRampToValueAtTime(.001,now+.08)
+    osc.connect(g).connect(master);osc.start(now);osc.stop(now+.085)
+  }else if(k==='mummy_die'){
+    const osc=audio.createOscillator(),og=audio.createGain()
+    osc.type='sawtooth'
+    osc.frequency.setValueAtTime(135*jitter,now)
+    osc.frequency.exponentialRampToValueAtTime(42,now+.26)
+    const lp=audio.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(420,now);lp.frequency.exponentialRampToValueAtTime(120,now+.26)
+    og.gain.setValueAtTime(.16,now);og.gain.exponentialRampToValueAtTime(.001,now+.27)
+    osc.connect(lp).connect(og).connect(master);osc.start(now);osc.stop(now+.28)
+    const n=audio.createBufferSource(),nf=audio.createBiquadFilter(),ng=audio.createGain()
+    n.buffer=getNoise();nf.type='bandpass';nf.frequency.setValueAtTime(900*jitter,now);nf.Q.value=1.8
+    ng.gain.setValueAtTime(.14,now);ng.gain.exponentialRampToValueAtTime(.001,now+.22)
+    n.connect(nf).connect(ng).connect(master);n.start(now);n.stop(now+.23)
+  }else if(k==='mummy_groan'){
+    const osc=audio.createOscillator(),lfo=audio.createOscillator(),lfoG=audio.createGain()
+    const bp=audio.createBiquadFilter(),g=audio.createGain()
+    osc.type='sawtooth'
+    osc.frequency.setValueAtTime(108*jitter,now)
+    osc.frequency.linearRampToValueAtTime(86*jitter,now+.28)
+    osc.frequency.exponentialRampToValueAtTime(62*jitter,now+.58)
+    lfo.frequency.value=6.5;lfoG.gain.value=6
+    lfo.connect(lfoG).connect(osc.frequency)
+    bp.type='bandpass';bp.frequency.setValueAtTime(340,now);bp.Q.value=3.2
+    g.gain.setValueAtTime(.001,now)
+    g.gain.linearRampToValueAtTime(.22,now+.12)
+    g.gain.exponentialRampToValueAtTime(.001,now+.58)
+    osc.connect(bp).connect(g).connect(master)
+    osc.start(now);lfo.start(now);osc.stop(now+.6);lfo.stop(now+.6)
+  }
+}
 function sound(k){
-  if(muted||!clips[k])return
+  if(muted)return
+  if(k.startsWith('mummy_')){synthMummy(k);return}
+  if(!clips[k])return
   const now=audio.currentTime
   if(now-lastSound[k]<(k==='coin'?.105:.065))return
   lastSound[k]=now

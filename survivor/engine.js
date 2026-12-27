@@ -68,6 +68,8 @@ export class Run {
     if(boss){
       x=this.hero.x>this.w/2?110:this.w-110;y=140
       this.sound('boss')
+    }else if(guard){
+      this.sound('mummy_groan')
     }
     const hp=boss?Math.round(4600+Math.max(0,this.time-300)*12):Math.ceil((18+this.time*.16)*(guard?2.4:1))
     const e={x,y,boss,guard,hp,max:hp,r:boss?61:guard?25:17,
@@ -81,7 +83,7 @@ export class Run {
     if(e.hp<=0)return
     e.hp-=dmg;e.flash=.09
     this.particles.burst(e.x,e.y,sparkColor[this.weapon],9,275,this.weapon==='flame'?-240:220)
-    if(e.hp>0)return
+    if(e.hp>0){if(!e.boss)this.sound('mummy_hit');return}
     this.kills++
     this.score+=e.boss?1000:e.guard?40:10
     this.particles.burst(e.x,e.y,'#ffbf55',e.boss?80:12,e.boss?590:170,320)
@@ -91,6 +93,7 @@ export class Run {
       if(!this.endless)this.phase='victory'
       this.sound('gem')
     }else{
+      this.sound('mummy_die')
       this.loot.push({x:clamp(e.x,30,this.w-30),y:clamp(e.y,88,this.h-32),
         coin:Math.random()<.19,xp:e.guard?3:1})
       if(this.loot.length>140)this.loot.shift()
@@ -201,6 +204,7 @@ export class Run {
         e.attack=e.hp<e.max/2?1.7:2.6
       }
       if(d<e.r+12)this.hurt(e.boss?24:e.guard?16:10)
+      else if(!e.boss&&d<140&&Math.random()<dt*.6)this.sound('mummy_groan')
       if(d<400+e.r){e.distance=d;targets.push(e)}
     }
     if(this.phase==='dead')return

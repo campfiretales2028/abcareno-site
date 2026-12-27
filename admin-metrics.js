@@ -1,4 +1,4 @@
-import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=3f1f23ccd608771977fd'
+import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=bc57df353b14a4cd5794'
 
 export const GAMES = [
   {id: 'abqareno', name: 'Abcareno'},

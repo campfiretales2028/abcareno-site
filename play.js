@@ -1,7 +1,7 @@
-import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=3f1f23ccd608771977fd'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=3f1f23ccd608771977fd'
-import {openFeedbackModal} from './feedback.js?v=3f1f23ccd608771977fd'
-import {syncAndCheckAwards} from './awards.js?v=3f1f23ccd608771977fd'
+import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=bc57df353b14a4cd5794'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=bc57df353b14a4cd5794'
+import {openFeedbackModal} from './feedback.js?v=bc57df353b14a4cd5794'
+import {syncAndCheckAwards} from './awards.js?v=bc57df353b14a4cd5794'
 const GAME_ID='abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
 const back=document.querySelector('#back'), rateBtn=document.querySelector('#rate')
