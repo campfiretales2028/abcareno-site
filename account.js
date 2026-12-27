@@ -1,4 +1,4 @@
-import {clean,combine,empty,same,ids} from './save.js'
+import {clean,combine,empty,same,ids} from './save.js?v=aff772ec554076f616ad'
 export const lang=document.documentElement.lang
 export const t=(en,ar)=>lang==='ar'?ar:en
 const modal=document.querySelector('#modal'),signin=document.querySelector('#signin'),toast=document.querySelector('#toast')
@@ -59,10 +59,26 @@ function calcAbqarenoScore(data){
  const done=data?.done?.length||0
  return done*100+(done===6?100:0)
 }
+let adminCheckEmail=null,adminCheckResult=false
+async function isCurrentUserAdmin(){
+ const email=auth?.currentUser?.email
+ if(!email||!db||!F?.getDoc)return false
+ if(adminCheckEmail===email)return adminCheckResult
+ adminCheckEmail=email
+ try{
+  const snap=await F.getDoc(F.doc(db,'admins',email))
+  adminCheckResult=snap.exists()
+ }catch{adminCheckResult=false}
+ return adminCheckResult
+}
 async function syncLeaderboard(data){
  if(!owner()||!db||!F?.setDoc)return
  try{
   const user=auth.currentUser
+  if(await isCurrentUserAdmin()){
+   try{await F.deleteDoc(F.doc(db,'leaderboard',user.uid))}catch{}
+   return
+  }
   const rawName=(user.displayName||user.email?.split('@')[0]||'Player').trim()
   const name=rawName.slice(0,30)||'Player'
   const done=data?.done?.length||0
@@ -163,9 +179,9 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=aff772ec554076f616ad',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || localStorage.getItem('studio-account'))){
-   const sdk=await timeout(import('./firebase.bundle.js'))
+   const sdk=await timeout(import('./firebase.bundle.js?v=aff772ec554076f616ad'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)

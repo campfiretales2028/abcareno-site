@@ -1,6 +1,6 @@
-import {connect, getSession, t, lang} from './account.js?v=6cb6f7182199a0848bb8'
-import {initAnalytics, track, getReferrerHost} from './analytics.js?v=6cb6f7182199a0848bb8'
-import {syncAndCheckAwards} from './awards.js?v=6cb6f7182199a0848bb8'
+import {connect, getSession, t, lang} from './account.js?v=aff772ec554076f616ad'
+import {initAnalytics, track, getReferrerHost} from './analytics.js?v=aff772ec554076f616ad'
+import {syncAndCheckAwards} from './awards.js?v=aff772ec554076f616ad'
 
 const q = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
