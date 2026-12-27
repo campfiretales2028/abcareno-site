@@ -1,6 +1,10 @@
 import {Run,gear} from './engine.js'
 import {Saves} from './save.js'
 import {draw,resize} from './art.js'
+import {initAnalytics,track,getReferrerHost} from '../analytics.js'
+
+const SURV_GAME_ID='last-survivor'
+let runTrackedExit=false
 
 const $=id=>document.getElementById(id)
 const ar=document.documentElement.lang==='ar',t=(en,arabic)=>ar?arabic:en
@@ -164,6 +168,13 @@ function panel(mode){
   }else{
     const win=mode==='victory',reward=run.bank()
     saves.save({gain:reward})
+    if(!runTrackedExit){
+      runTrackedExit=true
+      const sec=Math.max(0,Math.round(run.time||0))
+      const lvl='wave_'+(run.wave||1)
+      if(win)track('level_complete',{gameId:SURV_GAME_ID,level:lvl,sessionSec:sec,doneCount:run.wave||1})
+      track('game_exit',{gameId:SURV_GAME_ID,level:lvl,sessionSec:sec,doneCount:run.wave||1,completedNew:win?1:0})
+    }
     head=win?t('Scarab defeated!','هزمت الجعران!'):t('Run over','انتهت الجولة')
     desc=coin+'+'+reward.coins+'　'+t('Score ','النتيجة ')+run.score+'　'+t('Kills ','الأعداء ')+run.kills
     if(win)desc+='<br>'+t('Rewards secured. Continue with full health.','المكافآت لك. تابع بصحة كاملة.')
@@ -189,6 +200,8 @@ $('panel').onclick=async e=>{
   if(k==='start'){
     if(!saves.profile[weapon])weapon='storm'
     run=new Run(...bounds,weapon,sound);sound('dash')
+    runTrackedExit=false
+    track('game_start',{gameId:SURV_GAME_ID,signedIn:!!saves.uid})
     for(let i=0;i<8;i++){
       const e=run.spawnEnemy(),angle=i*Math.PI/4
       e.x=run.w*(.5+.43*Math.cos(angle))
@@ -208,6 +221,10 @@ $('pause').onclick=pause
 addEventListener('blur',()=>{if(screen==='play')pause()})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&screen==='play')pause()
+  if(document.hidden&&run&&!runTrackedExit){
+    runTrackedExit=true
+    track('game_exit',{gameId:SURV_GAME_ID,level:'wave_'+(run.wave||1),sessionSec:Math.max(0,Math.round(run.time||0)),doneCount:run.wave||1})
+  }
   if(!document.hidden)saves.sync()
 })
 addEventListener('resize',()=>{bounds=resize();run?.resize(...bounds);reset()})
@@ -275,4 +292,12 @@ function frame(now){
   draw(run,now/1000,ar)
   requestAnimationFrame(frame)
 }
-refresh();saves.init();requestAnimationFrame(frame)
+refresh()
+saves.init().then(async ()=>{
+  try{
+    const cfg=await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).catch(()=>({}))
+    await initAnalytics(cfg,{db:saves.db,sdk:saves.sdk})
+    track('page_view',{path:location.pathname,ref:getReferrerHost(),gameId:SURV_GAME_ID,signedIn:!!saves.uid})
+  }catch{}
+})
+requestAnimationFrame(frame)

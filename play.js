@@ -62,9 +62,15 @@ async function startEngine(config,data){
  win.fetch=(url,opt)=>{
   const u=new URL(url.url||url,location.href)
   const blob=u.origin===location.origin&&data[u.pathname]
-  return blob?Promise.resolve(new win.Response(blob,{headers:{'Content-Length':blob.size}})):original.call(win,url,opt)
+  if(blob){delete data[u.pathname];return Promise.resolve(new win.Response(blob,{headers:{'Content-Length':blob.size}}))}
+  return original.call(win,url,opt)
  }
  try{
+  const isMob=matchMedia('(hover:none) and (pointer:coarse)').matches || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')
+  const maxDpr=isMob?1:1.25
+  if((win.devicePixelRatio||1)>maxDpr){
+   try{Object.defineProperty(win,'devicePixelRatio',{configurable:true,get:()=>maxDpr})}catch{}
+  }
   await new win.Engine({...config,canvas,canvasResizePolicy:2}).startGame()
   loading.hidden=true
   canvas.focus()
@@ -222,11 +228,15 @@ async function play(){
   track('game_start',{gameId:GAME_ID,loadMs:Math.round(startedAt-loadStart),doneCount:p.doneCount,signedIn:getSession().signedIn})
 
 }
-play().catch(error=>{
+play().catch(async error=>{
  console.error(String(error))
- track('game_error',{gameId:GAME_ID,stage,message:String(error).slice(0,300)})
  message.textContent=t('Couldn’t start the game. Check your connection and WebGL support.','اللعبة ما اشتغلتش. اتأكد من الاتصال ودعم المتصفح لـ WebGL.')
  retry.hidden=false
+ try{
+  const cfg=await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).catch(()=>({}))
+  await initAnalytics(cfg,getSession())
+  await track('game_error',{gameId:GAME_ID,stage,message:String(error).slice(0,300)})
+ }catch{}
 })
 
 
