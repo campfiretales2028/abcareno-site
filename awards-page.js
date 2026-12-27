@@ -1,6 +1,6 @@
-import {connect, getSession, t, lang} from './account.js?v=aff772ec554076f616ad'
-import {initAnalytics, track, getReferrerHost} from './analytics.js?v=aff772ec554076f616ad'
-import {syncAndCheckAwards} from './awards.js?v=aff772ec554076f616ad'
+import {connect, getSession, t, lang} from './account.js?v=08e33ef410f24376d0a4'
+import {initAnalytics, track, getReferrerHost} from './analytics.js?v=08e33ef410f24376d0a4'
+import {syncAndCheckAwards} from './awards.js?v=08e33ef410f24376d0a4'
 
 const q = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -63,7 +63,7 @@ function renderAwards(ev, signedIn) {
     <section class="awards-panel">
       <div class="row">
         <h2>${t('Your Learning Skills', 'مهاراتك العلمية')}</h2>
-        <a class="more" href="/${lang}/play/abqareno/?from=awards">${t('Play Abqareno to level up', 'العب عبقرينو وطوّر مهاراتك')}</a>
+        <a class="more" href="/${lang}/play/abcareno/?from=awards">${t('Play Abcareno to level up', 'العب عبقرينو وطوّر مهاراتك')}</a>
       </div>
       <div class="skills-grid">${skillsHtml}</div>
     </section>

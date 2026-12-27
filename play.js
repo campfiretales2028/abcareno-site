@@ -1,13 +1,13 @@
-import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=aff772ec554076f616ad'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=aff772ec554076f616ad'
-import {openFeedbackModal} from './feedback.js?v=aff772ec554076f616ad'
-import {syncAndCheckAwards} from './awards.js?v=aff772ec554076f616ad'
+import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=08e33ef410f24376d0a4'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=08e33ef410f24376d0a4'
+import {openFeedbackModal} from './feedback.js?v=08e33ef410f24376d0a4'
+import {syncAndCheckAwards} from './awards.js?v=08e33ef410f24376d0a4'
 const GAME_ID='abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
 const back=document.querySelector('#back'), rateBtn=document.querySelector('#rate')
 const from=new URLSearchParams(location.search).get('from')
-if(['games','games/abqareno'].includes(from)){
- back.href='/'+lang+'/'+from+'/'
+if(['games','games/abcareno','games/abqareno'].includes(from)){
+ back.href='/'+lang+'/'+(from==='games/abqareno'?'games/abcareno':from)+'/'
 }
 const player=document.querySelector('.player'),expand=document.querySelector('#expand')
 const root=document.documentElement

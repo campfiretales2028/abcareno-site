@@ -1,7 +1,7 @@
-import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=aff772ec554076f616ad'
+import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=08e33ef410f24376d0a4'
 
 export const GAMES = [
-  {id: 'abqareno', name: 'Abqareno'}
+  {id: 'abqareno', name: 'Abcareno'}
 ]
 
 export const LEVEL_META = [
@@ -164,7 +164,7 @@ export function generateInsights(m) {
       severity: 'info',
       category: 'Getting Started',
       title: 'Collecting baseline data',
-      detail: 'As visitors browse, play Abqareno, and submit ratings, automated improvement recommendations will appear here.'
+      detail: 'As visitors browse, play Abcareno, and submit ratings, automated improvement recommendations will appear here.'
     })
   }
   return insights

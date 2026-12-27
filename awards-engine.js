@@ -47,7 +47,7 @@ export const AWARD_DEFS = [
   {
     id: 'physics_champion', gameId: 'abqareno', icon: '🏆', points: 120,
     en: 'Physics Champion', ar: 'بطل الفيزياء',
-    descEn: 'Complete all 3 Physics levels in Abqareno.',
+    descEn: 'Complete all 3 Physics levels in Abcareno.',
     descAr: 'أكمل مراحل الفيزياء التلاتة في عبقرينو.',
     check: p => ['level_1', 'level_2', 'level_3'].every(id => hasLevel(p, 'abqareno', id))
   },
@@ -67,8 +67,8 @@ export const AWARD_DEFS = [
   },
   {
     id: 'abqareno_master', gameId: 'abqareno', icon: '👑', points: 140,
-    en: 'Abqareno Master', ar: 'بطل عبقرينو',
-    descEn: 'Achieve 100% completion across all 6 Abqareno levels.',
+    en: 'Abcareno Master', ar: 'بطل عبقرينو',
+    descEn: 'Achieve 100% completion across all 6 Abcareno levels.',
     descAr: 'أكمل جميع مراحل عبقرينو الـ 6 بنسبة 100%.',
     check: p => ['level_1', 'level_2', 'level_3', 'conductors_1', 'series_switches', 'electromagnet'].every(id => hasLevel(p, 'abqareno', id))
   },

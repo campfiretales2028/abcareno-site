@@ -1,5 +1,5 @@
-import {t} from './account.js?v=aff772ec554076f616ad'
-import {submitFeedback} from './analytics.js?v=aff772ec554076f616ad'
+import {t} from './account.js?v=08e33ef410f24376d0a4'
+import {submitFeedback} from './analytics.js?v=08e33ef410f24376d0a4'
 
 const RATINGS = [
   {value: 1, emoji: '😞', en: 'Very frustrated', ar: 'محبط جدًا'},
@@ -48,7 +48,7 @@ export function openFeedbackModal({
     const sub = document.createElement('p')
     sub.className = 'fb-sub'
     sub.textContent = t(
-      'Your quick feedback helps us improve Abqareno.',
+      'Your quick feedback helps us improve Abcareno.',
       'رأيك السريع بيساعدنا نطوّر عبقرينو.'
     )
 
