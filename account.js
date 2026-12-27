@@ -1,4 +1,4 @@
-import {clean,combine,empty,same,ids} from './save.js?v=08e33ef410f24376d0a4'
+import {clean,combine,empty,same,ids} from './save.js?v=18bdaed2994971634598'
 export const lang=document.documentElement.lang
 export const t=(en,ar)=>lang==='ar'?ar:en
 const modal=document.querySelector('#modal'),signin=document.querySelector('#signin'),toast=document.querySelector('#toast')
@@ -147,13 +147,45 @@ async function enter(user,includeGuest){
   if(sync)status(t('Synced','تمت المزامنة'))
  }
 }
+function renderSignedInButton(){
+ if(!signin||!owner())return
+ const user=auth.currentUser
+ const fullName=(user.displayName||user.email?.split('@')[0]||t('Account','حسابي')).trim()
+ const shortName=fullName.split(/\s+/)[0].slice(0,18)
+ const initial=(shortName.charAt(0)||'A').toUpperCase()
+ const makeFallback=()=>{
+  const badge=document.createElement('i')
+  badge.className='avatar avatar-fallback'
+  badge.setAttribute('aria-hidden','true')
+  badge.textContent=initial
+  return badge
+ }
+ let avatarEl
+ if(user.photoURL){
+  const img=document.createElement('img')
+  img.className='avatar'
+  img.src=user.photoURL
+  img.alt=''
+  img.width=26;img.height=26
+  img.referrerPolicy='no-referrer'
+  img.onerror=()=>img.replaceWith(makeFallback())
+  avatarEl=img
+ }else{
+  avatarEl=makeFallback()
+ }
+ const label=document.createElement('span')
+ label.textContent=shortName
+ signin.classList.add('signed-in')
+ signin.replaceChildren(avatarEl,label)
+ signin.setAttribute('aria-label',t('Account: ','حساب: ')+fullName)
+}
 async function account(){
  if(!auth)return ask(t('Play as a guest','العب كضيف'),t('Google sign-in is unavailable in this preview. Progress stays in this browser.','دخول جوجل غير متاح في المعاينة. تقدّمك بيتحفظ على المتصفح ده.'),{ok:t('Continue','متابعة')})
  try{
   if(!auth.currentUser){
    const login=await A.signInWithPopup(auth,new A.GoogleAuthProvider())
    localStorage.setItem('studio-account','1');await enter(login.user,true)
-   if(owner())signin.querySelector('span').textContent=t('Account','حسابي')
+   renderSignedInButton()
    return
   }
   const action=await ask(t('Your account','حسابك'),auth.currentUser.email+'\n'+describe(record.data),{out:t('Sign out','خروج'),del:t('Delete cloud save','مسح الحفظ السحابي'),cancel})
@@ -179,9 +211,9 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json?v=08e33ef410f24376d0a4',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=18bdaed2994971634598',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || localStorage.getItem('studio-account'))){
-   const sdk=await timeout(import('./firebase.bundle.js?v=08e33ef410f24376d0a4'))
+   const sdk=await timeout(import('./firebase.bundle.js?v=18bdaed2994971634598'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)
@@ -189,10 +221,7 @@ export async function connect(indicator){
    await timeout(current.authStateReady())
    auth=current;db=F.getFirestore(project)
    if(auth.currentUser){localStorage.setItem('studio-account','1');await enter(auth.currentUser,false)}
-   if(signin&&owner()){
-    signin.querySelector('span').textContent=t('Account','حسابي')
-    signin.setAttribute('aria-label',signin.textContent)
-   }
+   renderSignedInButton()
   }
  }catch{status(t('Cloud unavailable','السحابة غير متاحة'))}
  if(signin)signin.onclick=account

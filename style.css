@@ -25,6 +25,11 @@ nav,.actions,.more,.primary{font-weight:700;font-size:16px}
 .here:after{content:'';position:absolute;background:var(--gold);height:2px;bottom:-8px;inset-inline:15%}
 #signin,.lang{gap:7px}
 #signin{border:1px solid #90a7cf80;padding:7px 16px;border-radius:28px}
+#signin.signed-in{padding:4px 12px 4px 5px;gap:8px;border-color:#ffd27788;background:#0e254e}
+:dir(rtl) #signin.signed-in{padding:4px 5px 4px 12px}
+#signin .avatar{width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid var(--gold);flex:none;display:block}
+#signin .avatar-fallback{display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:800;background:linear-gradient(#ffe498,#ffbf43);color:#162342}
+#signin.signed-in span{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
 .play-pill{display:inline-flex;align-items:center;gap:6px;background:linear-gradient(#ffe498,#ffbf43);color:#162342!important;padding:7px 15px;border-radius:28px;font-weight:700;font-size:14px;box-shadow:0 2px 0 #bf7529}
 .play-pill:hover{transform:translateY(-1px)}
 .play-pill .icon{width:14px;height:14px}
@@ -164,7 +169,8 @@ nav.open{display:flex;position:absolute;top:100%;inset-inline:0;background:#0715
 .play-pill{padding:6px 11px;font-size:13px}
 .lang{font-size:14px}
 #signin{padding:7px}
-#signin span,.lang svg{display:none}
+#signin:not(.signed-in) span,.lang svg{display:none}
+#signin.signed-in span{max-width:80px;font-size:13px}
 #menu{padding:4px}
 .sky{height:26vw}
 .spotlight{grid-template-columns:1fr;grid-template-areas:'cover' 'info' 'buttons' 'guest';padding-block:14px 22px}
