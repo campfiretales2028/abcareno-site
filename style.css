@@ -59,6 +59,28 @@ h1:lang(ar),h2:lang(ar),h3:lang(ar),:lang(ar) .eyebrow,:lang(ar) .card small{fon
 .more:hover,.copy a:not(.primary){text-decoration:underline;text-underline-offset:4px}
 :dir(rtl) .arrow{transform:scaleX(-1)}
 .paper,.copy{padding-block:clamp(36px,4vw,72px)}
+.leaderboard{padding-block:clamp(28px,3.5vw,56px)}
+.lb-card{background:#fffcf4;border-radius:20px;border:1px solid #decaab;box-shadow:0 8px 24px #51311214;overflow:hidden}
+.lb-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;background:linear-gradient(110deg,#071530,#112c5c);color:#fff7df;flex-wrap:wrap}
+.lb-head h2{font-size:clamp(22px,2.4vw,30px);margin:0;color:#fff2cd;display:flex;align-items:center;gap:9px}
+.lb-head small{color:#a8c6eb;font-size:14px}
+.lb-list{display:flex;flex-direction:column}
+.lb-row{display:grid;grid-template-columns:46px 42px 1fr auto;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid #efe3cc}
+.lb-row:last-child{border-bottom:none}
+.lb-row.is-me{background:#fff5d6}
+.lb-row.top-1{background:linear-gradient(90deg,#fff6d6,#fffcf4 55%)}
+.lb-rank{text-align:center;font-weight:800;font-size:17px;color:#51627f}
+.lb-medal{font-size:24px;line-height:1}
+.lb-avatar{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#0e254e;color:var(--gold);font-weight:800;font-size:16px}
+.lb-row.top-1 .lb-avatar{background:linear-gradient(#ffe498,#ffbf43);color:#162342}
+.lb-player strong{display:block;font-size:16px;color:var(--ink)}
+.lb-player strong em{font-style:normal;color:var(--teal);font-size:13px}
+.lb-player small{font-size:13px;color:#5c6f8c}
+.lb-score{text-align:end;display:flex;align-items:baseline;gap:4px}
+.lb-score b{font-size:20px;color:var(--navy);font-variant-numeric:tabular-nums}
+.lb-score span{font-size:12px;color:#5c6f8c;font-weight:700}
+.lb-empty{padding:26px 20px;text-align:center;color:#526480;font-size:15px}
+.lb-foot{padding:11px 20px;background:#f9f0dc;color:#485a76;font-size:13px;text-align:center;border-top:1px solid #ead9b8}
 .row h2,.copy h1{font-size:clamp(30px,3vw,46px)}
 .row .icon,.paper .more,.card small,.copy a:not(.primary){color:var(--teal)}
 .row{margin-bottom:28px}
@@ -174,6 +196,39 @@ nav.open{display:flex;position:absolute;top:100%;inset-inline:0;background:#0715
 .motion.paused:before,.motion.paused:after{animation-play-state:paused}
 @keyframes fall{to{background-position:50% 183.333%}}
 @keyframes drift{to{transform:translate(8%,-11%)}}
+
+.awards-wrap{padding-block:clamp(28px,4vw,54px);display:flex;flex-direction:column;gap:28px}
+.awards-hero{display:flex;align-items:center;gap:24px;background:radial-gradient(circle at 20% 20%,#163767,#071530);color:#fff7df;padding:28px 32px;border-radius:24px;border:2px solid #d1a257;box-shadow:0 12px 28px #0003}
+.rank-badge{font-size:64px;line-height:1;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;background:#122a54;border:3px solid var(--gold);flex:none}
+.rank-info{flex:1;display:flex;flex-direction:column;gap:6px}
+.rank-info h1{font-size:clamp(28px,3.6vw,46px);color:#fff2cd}
+.rank-score{margin:0;font-size:18px;color:#dfebff}
+.rank-score strong{color:var(--gold);font-size:24px}
+.rank-bar{height:14px;background:#0a1d40;border-radius:99px;overflow:hidden;border:1px solid #355891;max-width:460px}
+.rank-fill{height:100%;background:linear-gradient(90deg,#37d5c6,var(--gold));border-radius:99px;transition:width .4s}
+.rank-next{color:#7de2d5;font-size:14px;font-weight:700}
+.rank-sync{color:#c1d0eb;font-size:13px}
+.awards-panel{background:#fffcf4;border-radius:20px;padding:24px 28px;box-shadow:0 5px 16px #51311214,0 0 0 1px #decaab}
+.awards-panel h2{font-size:clamp(22px,2.4vw,32px);color:var(--ink)}
+.skills-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.skill-row{display:flex;flex-direction:column;gap:7px}
+.skill-head{display:flex;justify-content:space-between;font-weight:700;font-size:16px}
+.skill-head b{color:var(--teal)}
+.skill-track{height:13px;background:#efe6d5;border-radius:99px;overflow:hidden}
+.skill-fill{height:100%;background:linear-gradient(90deg,var(--teal),#26a69a);border-radius:99px}
+.awards-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.award-card{display:flex;gap:14px;padding:16px;border-radius:16px;border:1px solid #decaab;background:#fff;transition:transform .2s}
+.award-card.unlocked{border-color:#d1a257;background:linear-gradient(135deg,#fffdf5,#fff4d6);box-shadow:0 6px 16px #bf75291c}
+.award-card.locked{opacity:.65;filter:grayscale(.75)}
+.award-icon{font-size:34px;width:54px;height:54px;border-radius:14px;display:grid;place-items:center;background:#071530;flex:none}
+.award-body{flex:1;min-width:0}
+.award-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.award-top h3{font-size:18px;margin:0;color:var(--ink)}
+.award-pts{font-size:12px;font-weight:800;color:#8a510c;background:#ffe498;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.award-body p{margin:6px 0 8px;font-size:14px;color:#40516c;line-height:1.45}
+.award-state{font-size:12px;font-weight:700;color:var(--teal)}
+@media(max-width:900px){.awards-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){.awards-hero{flex-direction:column;text-align:center}.rank-bar{margin-inline:auto;width:100%}.skills-grid,.awards-grid{grid-template-columns:1fr}}
 
 /* Rotate the entire viewport, including controls, before the game starts. */
 body.play{overscroll-behavior:none}

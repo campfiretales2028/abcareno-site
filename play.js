@@ -1,6 +1,7 @@
-import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=be47ea62c538c6cf0e2d'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=be47ea62c538c6cf0e2d'
-import {openFeedbackModal} from './feedback.js?v=be47ea62c538c6cf0e2d'
+import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=0ad501a721c0ee99df3f'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=0ad501a721c0ee99df3f'
+import {openFeedbackModal} from './feedback.js?v=0ad501a721c0ee99df3f'
+import {syncAndCheckAwards} from './awards.js?v=0ad501a721c0ee99df3f'
 const GAME_ID='abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
 const back=document.querySelector('#back'), rateBtn=document.querySelector('#rate')
@@ -115,6 +116,7 @@ onSaveWrite((prev,next)=>{
   if(!prevDone.has(lvl)){
    completedNew++
    track('level_complete',{gameId:GAME_ID,level:lvl,doneCount:next.done.length,sessionSec:sessionSec()})
+   syncAndCheckAwards(getSession(),lang)
    if(prevDone.size===0)setTimeout(()=>showQuickRate(next.done.length,lvl),1200)
   }
  }

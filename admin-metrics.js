@@ -1,3 +1,5 @@
+import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=0ad501a721c0ee99df3f'
+
 export const GAMES = [
   {id: 'abqareno', name: 'Abqareno'}
 ]
@@ -172,6 +174,7 @@ export function computeMetrics({
   events = [],
   feedback = [],
   saves = [],
+  profiles = [],
   rangeDays = 30,
   gameId = 'all',
   includeDev = false,
@@ -400,6 +403,43 @@ export function computeMetrics({
     .sort((a, b) => b.visitors - a.visitors)
     .slice(0, 10)
 
+  // Awards & Learning Intelligence aggregation (combining saves + profiles by uid)
+  const profileByUid = new Map()
+  for (const s of activeSaves) {
+    if (s.id) profileByUid.set(s.id, {done: Array.isArray(s.done) ? s.done : [], articlesRead: []})
+  }
+  for (const p of profiles) {
+    const key = p.id || ('p_' + profileByUid.size)
+    const cur = profileByUid.get(key) || {done: [], articlesRead: []}
+    cur.articlesRead = Array.isArray(p.articlesRead) ? p.articlesRead : cur.articlesRead
+    profileByUid.set(key, cur)
+  }
+  const skillTotals = Object.fromEntries(SKILL_DEFS.map(s => [s.id, 0]))
+  const awardCounts = Object.fromEntries(AWARD_DEFS.map(a => [a.id, 0]))
+  let totalGenius = 0
+  const playerProfilesCount = profileByUid.size
+  for (const entry of profileByUid.values()) {
+    const ev = evaluateProfile({games: {abqareno: {done: entry.done}}, articlesRead: entry.articlesRead})
+    totalGenius += ev.geniusScore
+    for (const s of ev.skills) skillTotals[s.id] += s.score
+    for (const id of ev.unlockedIds) awardCounts[id] = (awardCounts[id] || 0) + 1
+  }
+  const learning = {
+    playerCount: playerProfilesCount,
+    avgGeniusScore: playerProfilesCount ? Math.round(totalGenius / playerProfilesCount) : 0,
+    skills: SKILL_DEFS.map(s => ({
+      id: s.id,
+      label: s.en,
+      avg: playerProfilesCount ? Math.round(skillTotals[s.id] / playerProfilesCount) : 0
+    })),
+    awards: AWARD_DEFS.map(a => ({
+      id: a.id,
+      label: `${a.icon} ${a.en}`,
+      count: awardCounts[a.id],
+      pct: playerProfilesCount ? (awardCounts[a.id] / playerProfilesCount) * 100 : 0
+    })).sort((a, b) => b.count - a.count)
+  }
+
   const result = {
     kpis: {
       uniqueVisitors,
@@ -451,7 +491,8 @@ export function computeMetrics({
       }
     },
     recentErrors: recentErrors.slice(0, 30),
-    filteredFeedback: currFeedback
+    filteredFeedback: currFeedback,
+    learning
   }
 
   result.insights = generateInsights(result)

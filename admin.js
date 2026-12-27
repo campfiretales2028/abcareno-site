@@ -1,10 +1,10 @@
-import {computeMetrics, GAMES, TAG_META} from './admin-metrics.js?v=be47ea62c538c6cf0e2d'
+import {computeMetrics, GAMES, TAG_META} from './admin-metrics.js?v=0ad501a721c0ee99df3f'
 
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 
 let sdk, auth, db
-let rawData = {events: [], feedback: [], saves: []}
+let rawData = {events: [], feedback: [], saves: [], profiles: []}
 let lastMetrics = null
 let state = {
   rangeDays: 30,
@@ -99,12 +99,14 @@ async function fetchData() {
 
   const qFeedback = sdk.query(feedbackRef, sdk.orderBy('ts', 'desc'), sdk.limit(2000))
   const qSaves = sdk.query(savesRef, sdk.limit(2000))
+  const qProfiles = sdk.query(sdk.collection(db, 'profiles'), sdk.limit(2000))
   const settingsRef = sdk.doc(db, 'settings', 'player')
 
-  const [evSnap, fbSnap, svSnap, setSnap] = await Promise.all([
+  const [evSnap, fbSnap, svSnap, prSnap, setSnap] = await Promise.all([
     sdk.getDocs(qEvents),
     sdk.getDocs(qFeedback),
     sdk.getDocs(qSaves),
+    sdk.getDocs(qProfiles).catch(() => ({docs: []})),
     sdk.getDoc(settingsRef).catch(() => null)
   ])
 
@@ -115,7 +117,8 @@ async function fetchData() {
   rawData = {
     events: evSnap.docs.map(d => ({id: d.id, ...d.data()})),
     feedback: fbSnap.docs.map(d => ({id: d.id, ...d.data()})),
-    saves: svSnap.docs.map(d => ({id: d.id, ...d.data()}))
+    saves: svSnap.docs.map(d => ({id: d.id, ...d.data()})),
+    profiles: (prSnap?.docs || []).map(d => ({id: d.id, ...d.data()}))
   }
 
   statusEl.textContent = `Loaded ${rawData.events.length} events · ${rawData.feedback.length} feedback · ${rawData.saves.length} cloud saves (Updated ${new Date().toLocaleTimeString()})`
@@ -264,6 +267,7 @@ function render() {
     events: rawData.events,
     feedback: rawData.feedback,
     saves: rawData.saves,
+    profiles: rawData.profiles,
     rangeDays: state.rangeDays,
     gameId: state.gameId,
     includeDev: state.includeDev
@@ -364,6 +368,28 @@ function render() {
     display: String(count),
     tone: idx === 6 ? 'gold' : ''
   })), {max: Math.max(1, ...m.cloudProgressDist)})
+
+  // Learning Intelligence Skills & Awards
+  if ($('#avg-genius-label')) {
+    $('#avg-genius-label').textContent = m.learning.playerCount
+      ? `Avg Genius Score: ${m.learning.avgGeniusScore} / 1000 (${m.learning.playerCount} players)`
+      : 'No player profiles yet'
+  }
+  if ($('#skills-bars')) {
+    $('#skills-bars').innerHTML = renderBars(m.learning.skills.map(s => ({
+      label: s.label,
+      value: s.avg,
+      display: `${s.avg}%`
+    })), {max: 100})
+  }
+  if ($('#awards-bars')) {
+    $('#awards-bars').innerHTML = renderBars(m.learning.awards.map(a => ({
+      label: a.label,
+      value: a.count,
+      display: `${a.count} (${a.pct.toFixed(0)}%)`,
+      tone: 'gold'
+    })), {max: Math.max(1, m.learning.playerCount)})
+  }
 
   // Satisfaction histogram & tags
   const histMax = Math.max(1, ...m.satisfaction.histogram)
@@ -545,12 +571,12 @@ async function checkAuthAndLoad() {
 async function boot() {
   bindControls()
   try {
-    const config = await (await fetch('/config.json?v=be47ea62c538c6cf0e2d', {signal: AbortSignal.timeout(5000)})).json()
+    const config = await (await fetch('/config.json?v=0ad501a721c0ee99df3f', {signal: AbortSignal.timeout(5000)})).json()
     if (!config.firebase) {
       showGate({title: 'Firebase Not Configured', body: 'No Firebase configuration was found in /config.json.'})
       return
     }
-    sdk = await import('./firebase.bundle.js?v=be47ea62c538c6cf0e2d')
+    sdk = await import('./firebase.bundle.js?v=0ad501a721c0ee99df3f')
     const app = sdk.initializeApp(config.firebase)
     auth = sdk.getAuth(app)
     db = sdk.getFirestore(app)

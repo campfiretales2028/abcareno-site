@@ -1,6 +1,8 @@
-import {connect,getSession,t} from './account.js?v=be47ea62c538c6cf0e2d'
-import {initAnalytics,track,getReferrerHost} from './analytics.js?v=be47ea62c538c6cf0e2d'
-import {openFeedbackModal} from './feedback.js?v=be47ea62c538c6cf0e2d'
+import {connect,getSession,t,lang} from './account.js?v=0ad501a721c0ee99df3f'
+import {initAnalytics,track,getReferrerHost} from './analytics.js?v=0ad501a721c0ee99df3f'
+import {openFeedbackModal} from './feedback.js?v=0ad501a721c0ee99df3f'
+import {recordArticleRead,syncAndCheckAwards} from './awards.js?v=0ad501a721c0ee99df3f'
+import {renderLeaderboard} from './leaderboard.js?v=0ad501a721c0ee99df3f'
 fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
  if(!d?.v)return
  const prev=localStorage.getItem('studio-build-ver')
@@ -29,6 +31,10 @@ const config=await connect()
 const session=getSession()
 initAnalytics(config,session)
 track('page_view',{path:location.pathname,ref:getReferrerHost(),signedIn:session.signedIn})
+renderLeaderboard(q('#leaderboard'),config,session)
+const artMatch=location.pathname.match(/^\/(?:en|ar)\/articles\/([a-z0-9_-]+)\/?$/)
+if(artMatch)recordArticleRead(artMatch[1],session,lang)
+else syncAndCheckAwards(session,lang,{silent:true})
 const fbBtn=q('[data-feedback]')
 if(fbBtn){
  fbBtn.onclick=()=>openFeedbackModal({
