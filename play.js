@@ -181,7 +181,8 @@ async function play(){
  const {files,config,language,version}=await manifest()
  build=version
  player.dataset.version=build
- const total=Object.values(files).flat().reduce((n,x)=>n+x[1],0)
+ const canGzip=typeof DecompressionStream==='function'
+ const total=Object.values(files).flat().reduce((n,x)=>n+(canGzip&&x[2]?x[2]:x[1]),0)
  let loaded=0
  const data={}
  stage='download'
@@ -189,17 +190,20 @@ async function play(){
  const buffers={}
  for(const [name,parts] of Object.entries(files)){
   buffers[name]=new Array(parts.length)
-  parts.forEach(([hash,size],idx)=>jobs.push({name,idx,hash,size}))
+  parts.forEach((p,idx)=>jobs.push({name,idx,hash:p[0],size:p[1],gzSize:p[2]||0}))
  }
  let cursor=0
  const workers=Array.from({length:Math.min(6,jobs.length)},async ()=>{
   while(cursor<jobs.length){
    const job=jobs[cursor++]
-   const response=await file('/game/blobs/'+job.hash+'.chunk?v='+build)
-   const bytes=await response.arrayBuffer()
+   const useGz=canGzip&&job.gzSize>0
+   const response=await file('/game/blobs/'+job.hash+(useGz?'.chunk.gz':'.chunk')+'?v='+build)
+   const bytes=useGz&&response.body
+    ?await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    :await response.arrayBuffer()
    if(bytes.byteLength!==job.size)throw Error('Damaged download '+job.name+' '+job.size+' '+bytes.byteLength)
    buffers[job.name][job.idx]=bytes
-   loaded+=job.size
+   loaded+=useGz?job.gzSize:job.size
    loading.querySelector('progress').value=100*loaded/total
    message.textContent=t('Loading ','جاري التحميل ')+Math.floor(100*loaded/total)+'%'
   }
@@ -207,6 +211,7 @@ async function play(){
  await Promise.all(workers)
  for(const [name,blobs] of Object.entries(buffers)){
   data[name.replace('index',config.executable)]=new Blob(blobs,{type:name.endsWith('wasm')?'application/wasm':'application/octet-stream'})
+  buffers[name]=null
  }
  await session
  stage='engine'
