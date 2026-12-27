@@ -1,0 +1,224 @@
+import {Run,gear} from './engine.js'
+import {Saves} from './save.js'
+import {draw,resize} from './art.js'
+
+const $=id=>document.getElementById(id)
+const ar=document.documentElement.lang==='ar',t=(en,arabic)=>ar?arabic:en
+// Per-clip gains compensate for the different levels of the recorded effects.
+const levels={dash:.32,gem:.94,boss:.21,hit:.23,zap:.46,coin:3.8,blast:.22,flame:.12,blades:.26}
+const audio=window.AudioContext?new AudioContext():null
+const master=audio?.createGain(),clips={},lastSound={}
+if(audio){
+  const limiter=audio.createDynamicsCompressor()
+  limiter.threshold.value=-7
+  master.connect(limiter).connect(audio.destination)
+  for(const key of Object.keys(levels)){
+    fetch('/survivor/'+key+'.mp3').then(r=>r.arrayBuffer())
+      .then(data=>audio.decodeAudioData(data)).then(buffer=>{clips[key]=buffer})
+      .catch(()=>console.warn('Sound unavailable',key))
+  }
+  const unlock=()=>{if(audio.state!=='running')audio.resume().catch(()=>{})}
+  addEventListener('pointerdown',unlock)
+  addEventListener('keydown',unlock)
+}
+let muted=false
+function sound(k){
+  if(muted||!clips[k])return
+  const now=audio.currentTime
+  if(now-lastSound[k]<(k==='coin'?.105:.065))return
+  lastSound[k]=now
+  const src=audio.createBufferSource(),gain=audio.createGain()
+  src.buffer=clips[k]
+  if(['zap','coin','flame','blades'].includes(k))src.playbackRate.value=.96+Math.random()*.08
+  gain.gain.value=levels[k]
+  src.connect(gain).connect(master)
+  src.start()
+}
+function soundLabel(){
+  $('sound').textContent=muted?'✕ ♫':'♫'
+  $('sound').ariaLabel=t('Toggle sound','تشغيل أو كتم الصوت')
+}
+soundLabel()
+$('sound').onclick=()=>{muted=!muted;if(master)master.gain.value=muted?0:1;soundLabel();sound('gem')}
+$('home').textContent=t('‹ Games','الألعاب ›')
+$('language').textContent=t('عربي','EN')
+$('pause').ariaLabel=t('Pause','إيقاف مؤقت')
+$('dash').ariaLabel=t('Dash','اندفاع')
+const items={
+  storm:['ϟ',t('Lightning','البرق'),t('Fast strikes','ضربات سريعة')],
+  flame:['✹',t('Solar fire','لهيب الشمس'),t('Blast damage','انفجار جماعي')],
+  blades:['☽',t('Moon blades','شفرات القمر'),t('Twin shots + orbit','ضربتان وشفرات دوّارة')],
+  power:['✦',t('Power','القوة'),t('+25% damage','ضرر إضافي ٢٥٪')],
+  rapid:['ϟ',t('Overdrive','تسريع'),t('+16% fire rate','إطلاق أسرع ١٦٪')],
+  chain:['⌁',t('Chain','سلسلة'),t('+1 target','هدف إضافي')],
+  magnet:['⦿',t('Magnet','مغناطيس'),t('Wider pickup range','مدى جمع أكبر')],
+  heal:['✚',t('Restore','علاج'),t('+40 health','٤٠ نقطة صحة')],
+  speed:['»',t('Swift feet','خطوة سريعة'),t('Move faster','تحرّك أسرع')]
+}
+const coin='<i class="coin"></i> '
+let run=null,screen='menu',weapon='storm',bounds=resize(),stick=null
+const keys=new Set(),input={x:0,y:0,dash:false}
+const saves=new Saves(refresh)
+function refresh(){
+  $('login').hidden=!saves.auth
+  $('login').textContent=saves.uid?t('Sign out','خروج'):t('Sign in','دخول')
+  $('cloud').textContent=({
+    guest:t('Guest','ضيف'),sync:t('Syncing…','جارٍ الحفظ'),cloud:t('Synced','تم الحفظ'),
+    offline:t('Sync unavailable','المزامنة متوقفة'),storage:t('Save unavailable','الحفظ متوقف')
+  })[saves.status]
+  if(screen==='menu'||screen==='shop')panel(screen)
+}
+$('login').onclick=()=>saves.login()
+function button(action,label,style=''){
+  return '<button class="'+style+'" data-action="'+action+'">'+label+'</button>'
+}
+function card(k,info=''){
+  const [icon,name,desc]=items[k]
+  return button(k,'<span>'+icon+'</span>'+name+'<small>'+desc+'</small>'+info,'item '+(weapon===k?'selected':''))
+}
+const back=button('menu',t('Back','رجوع'))
+const start=()=>button('start',t('Play now','العب الآن'),'primary')
+const shop=t('Armory','الأسلحة')
+function panel(mode){
+  screen=mode
+  const live=mode==='play',menu=mode==='menu'
+  document.body.className=live?'play':menu?'':'modal'
+  $('overlay').hidden=live;$('hud').hidden=!live;$('pause').hidden=!live
+  $('overlay').className=menu?'menu':''
+  reset()
+  if(live)return
+  const profile=saves.profile
+  let head='',desc='',actions=''
+  if(menu){
+    run=null
+    head='<h1>'+t('LAST <em>SURVIVOR</em>','الناجي <em>الأخير</em>')+'</h1><small>'+t('Curse of the Pharaohs','لعنة الفراعنة')+'</small>'
+    desc=t('Survive five minutes. Defeat the scarab.','اصمد خمس دقائق واهزم الجعران.')+'<br>'+coin+profile.coins+'　'+t('Best ','أفضل نتيجة ')+profile.best
+    actions=start()+button('shop',shop+' · '+items[weapon][0])
+  }else if(mode==='shop'){
+    head=shop
+    if(!profile[weapon])weapon='storm'
+    desc=coin+profile.coins+' · '+t('Unlock once, keep forever.','افتح السلاح مرة واحتفظ به دائمًا.')
+    actions=Object.keys(gear).map(k=>card(k,profile[k]?weapon===k?'✓':t('Equip','اختيار'):coin+gear[k])).join('')+'</div><div class="row">'+back+start()
+  }else if(mode==='choice'){
+    head=t('Choose a power','اختر قدرة')
+    desc=t('Level ','المستوى ')+run.level
+    actions=run.options.map(k=>card(k)).join('')
+  }else if(mode==='paused'){
+    head=t('Paused','توقف مؤقت')
+    desc=t('Move with WASD, arrows or the stick. Dash with Space or ». Your weapon fires automatically.','تحرّك بالأسهم أو عصا التحكم. اندفع بالمسافة أو ». السلاح يطلق تلقائيًا.')
+    actions=button('resume',t('Resume','تابع'),'primary')+button('finish',t('End run','إنهاء الجولة'))
+  }else{
+    const win=mode==='victory',reward=run.bank()
+    saves.save({gain:reward})
+    head=win?t('Scarab defeated!','هزمت الجعران!'):t('Run over','انتهت الجولة')
+    desc=coin+'+'+reward.coins+'　'+t('Score ','النتيجة ')+run.score+'　'+t('Kills ','الأعداء ')+run.kills
+    if(win)desc+='<br>'+t('Rewards secured. Continue with full health.','المكافآت لك. تابع بصحة كاملة.')
+    actions=(win?button('endless',t('Go endless','لعب بلا نهاية'),'primary'):start())+button('menu',t('Main menu','القائمة الرئيسية'))
+  }
+  $('panel').innerHTML=(menu?head:'<h2>'+head+'</h2>')+'<p>'+desc+'</p><div class="row">'+actions+'</div>'
+}
+$('panel').onclick=async e=>{
+  const k=e.target.closest('button')?.dataset.action
+  if(!k)return
+  if(screen==='shop'&&Object.hasOwn(gear,k)){
+    if(!saves.profile[k]){
+      if(saves.profile.coins<gear[k]){
+        $('panel').querySelector('p').textContent=t('Coins needed: ','العملات المطلوبة: ')+(gear[k]-saves.profile.coins)
+        return
+      }
+      await saves.save({buy:k})
+    }
+    if(saves.profile[k])weapon=k
+    sound('gem');panel('shop');return
+  }
+  if(screen==='choice'){run.upgrade(k);panel(run.phase);return}
+  if(k==='start'){
+    if(!saves.profile[weapon])weapon='storm'
+    run=new Run(...bounds,weapon,sound);sound('dash')
+    for(let i=0;i<8;i++){
+      const e=run.spawnEnemy(),angle=i*Math.PI/4
+      e.x=run.w*(.5+.43*Math.cos(angle))
+      e.y=run.h*(.52+.37*Math.sin(angle))
+    }
+    panel('play')
+  }else if(k==='endless'){run.continue();panel('play')}
+  else if(k==='resume'){run.phase='play';panel('play')}
+  else if(k==='finish'){run.phase='dead';panel('dead')}
+  else panel(k)
+}
+function pause(){
+  if(screen==='play'){run.phase='paused';panel('paused')}
+  else if(screen==='paused'){run.phase='play';panel('play')}
+}
+$('pause').onclick=pause
+addEventListener('blur',()=>{if(screen==='play')pause()})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden&&screen==='play')pause()
+  if(!document.hidden)saves.sync()
+})
+addEventListener('resize',()=>{bounds=resize();run?.resize(...bounds);reset()})
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&!e.repeat)pause()
+  if(screen!=='play')return
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)input.dash=true}
+  keys.add(e.code)
+})
+addEventListener('keyup',e=>keys.delete(e.code))
+$('dash').onpointerdown=e=>{e.preventDefault();input.dash=true}
+function reset(){
+  keys.clear();stick=null;input.x=input.y=0;input.dash=false
+  $('stick').firstChild.style.transform=''
+}
+function move(e){
+  if(e.pointerId!==stick?.id)return
+  const x=e.clientX-stick.x,y=e.clientY-stick.y
+  const d=Math.max(1,Math.hypot(x,y)/30)
+  input.x=x/d;input.y=y/d
+  $('stick').firstChild.style.transform='translate('+input.x+'px,'+input.y+'px)'
+}
+$('world').onpointerdown=e=>{
+  if(screen!=='play'||stick)return
+  $('world').setPointerCapture(e.pointerId)
+  const r=$('stick').getBoundingClientRect()
+  const inside=e.clientX<r.right+15&&e.clientY>r.top-15
+  stick={id:e.pointerId,x:inside?r.left+r.width/2:e.clientX,y:inside?r.top+r.height/2:e.clientY}
+  move(e)
+}
+$('world').onpointermove=move
+$('world').onlostpointercapture=e=>{if(e.pointerId===stick?.id)reset()}
+function hud(){
+  const p=run.hero,seconds=Math.floor(run.time)
+  $('hint').hidden=seconds>=6
+  if(seconds<6)$('hint').textContent=matchMedia('(pointer:coarse)').matches
+    ?t('Drag to move  ·  Tap » to dash','اسحب للتحرك واضغط » للاندفاع')
+    :t('WASD or arrows to move  ·  Space to dash','الأسهم للحركة · المسافة للاندفاع')
+  $('hp').style.width=p.hp+'%';$('life').textContent=p.hp+'/100'
+  $('xp').style.width=100*run.xp/run.need+'%';$('level').textContent=t('LV ','مستوى ')+run.level
+  $('clock').textContent=[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')
+  $('wave').textContent=run.boss?t('SCARAB','الجعران'):run.endless?t('ENDLESS','بلا نهاية'):t('WAVE ','موجة ')+run.wave
+  $('money').textContent=run.coins
+  $('boss').hidden=!run.boss
+  if(run.boss)$('boss').firstChild.style.width=100*run.boss.hp/run.boss.max+'%'
+  $('dash').className=p.cool>0?'wait':''
+  $('dash').textContent=p.cool>0?p.cool.toFixed(1):'»'
+  $('loadout').textContent=items[run.weapon][0]+' '+items[run.weapon][1]+'  ·  '+run.score
+}
+let last=performance.now(),nextHud=0
+const down=(a,b)=>Number(keys.has(a)||keys.has(b))
+function frame(now){
+  let dt=Math.min(.1,(now-last)/1000);last=now
+  if(screen==='play'){
+    if(!stick){
+      input.x=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')
+      input.y=down('KeyS','ArrowDown')-down('KeyW','ArrowUp')
+    }
+    while(dt>0&&run.phase==='play'){
+      run.tick(Math.min(dt,1/60),input);input.dash=false;dt-=1/60
+    }
+    if(now>=nextHud){hud();nextHud=now+70}
+    if(run.phase!=='play')panel(run.phase)
+  }
+  draw(run,now/1000,ar)
+  requestAnimationFrame(frame)
+}
+refresh();saves.init();requestAnimationFrame(frame)

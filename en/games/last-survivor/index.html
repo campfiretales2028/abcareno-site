@@ -1,0 +1,18 @@
+<!doctype html><html lang="en" dir="ltr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071829"><title>Last Survivor · Abcareno</title>
+<link rel="icon" href="/art/mark.png"><link rel="stylesheet" href="/survivor/style.css">
+</head><body>
+<canvas id="world"></canvas>
+<header><a href="/en/games/" id="home"></a><span id="cloud"></span><button id="login" hidden></button><a href="/ar/games/last-survivor/" id="language"></a><button id="sound"></button><button id="pause" hidden>Ⅱ</button></header>
+<div id="hud" hidden dir="ltr">
+<div class="stats"><div class="face"></div><div class="bar"><i id="hp"></i><b id="life"></b></div><div class="bar"><i id="xp"></i><b id="level"></b></div></div>
+<div class="timer"><b id="clock"></b><small id="wave"></small></div>
+<div class="purse"><span class="coin"></span> <b id="money"></b></div>
+<div id="boss" hidden><i></i></div>
+<div id="stick"><i></i></div><button id="dash">»</button>
+<div id="loadout"></div><div id="hint" hidden></div>
+</div>
+<main id="overlay" hidden><section id="panel"></section></main>
+<script type="application/json" id="firebase-config">{"apiKey": "AIzaSyCpbaQQ-noegw_vGrEjHJuvoGAGC2Di6bE", "projectId": "abcareno-studios-9b7e", "appId": "1:322002920944:web:e440ffe84d2bbca11e6935", "authDomain": "abcareno-studios-9b7e.firebaseapp.com"}</script>
+<script type="module" src="/survivor/game.js"></script></body></html>
