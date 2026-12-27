@@ -1,7 +1,8 @@
-import {connect,getSession,t,lang} from './account.js?v=6cb6f7182199a0848bb8'
-import {initAnalytics,track,getReferrerHost} from './analytics.js?v=6cb6f7182199a0848bb8'
-import {openFeedbackModal} from './feedback.js?v=6cb6f7182199a0848bb8'
-import {recordArticleRead,syncAndCheckAwards} from './awards.js?v=6cb6f7182199a0848bb8'
+import {connect,getSession,t,lang} from './account.js'
+import {initAnalytics,track,getReferrerHost} from './analytics.js'
+import {openFeedbackModal} from './feedback.js'
+import {recordArticleRead,syncAndCheckAwards} from './awards.js'
+import {renderLeaderboard} from './leaderboard.js'
 fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
  if(!d?.v)return
  const prev=localStorage.getItem('studio-build-ver')
