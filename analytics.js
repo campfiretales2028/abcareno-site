@@ -79,7 +79,7 @@ export function initAnalytics(config, existing = {}) {
         return true
       }
       if (!config?.firebase) return false
-      const sdk = await import('./firebase.bundle.js?v=e90cb69da014b048b253')
+      const sdk = await import('./firebase.bundle.js?v=188a3e28b8d3647b9a63')
       const app = sdk.initializeApp(config.firebase, 'studio-analytics')
       dbRef = sdk.getFirestore(app)
       sdkRef = sdk
