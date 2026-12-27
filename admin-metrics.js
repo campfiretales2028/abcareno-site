@@ -2,7 +2,8 @@ import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=bc57
 
 export const GAMES = [
   {id: 'abqareno', name: 'Abcareno'},
-  {id: 'survivor', name: 'Last Survivor – Curse of the Pharaohs'}
+  {id: 'survivor', name: 'Last Survivor – Curse of the Pharaohs'},
+  {id: 'aqua-rush', name: 'Aqua Rush'}
 ]
 
 export const LEVEL_META = [

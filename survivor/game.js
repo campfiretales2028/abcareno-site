@@ -3,7 +3,7 @@ import {Saves} from './save.js'
 import {draw,resize} from './art.js'
 import {initAnalytics,track,getReferrerHost} from '../analytics.js'
 
-const SURV_GAME_ID='last-survivor'
+const SURV_GAME_ID='survivor'
 let runTrackedExit=false
 
 const $=id=>document.getElementById(id)
