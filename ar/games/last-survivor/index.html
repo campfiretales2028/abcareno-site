@@ -32,7 +32,7 @@ function showError(){
   retry.hidden=false
 }
 try{
-  const {startGame}=await import('/survivor/game.js?v=boot1')
+  const {startGame}=await import('/survivor/game.js?v=3090b02e14711fb1b9af')
   meter.value=1
   await startGame(n=>{meter.value=1+n})
   boot.remove()

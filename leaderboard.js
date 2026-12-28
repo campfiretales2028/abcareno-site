@@ -1,4 +1,4 @@
-import {t} from './account.js?v=bc57df353b14a4cd5794'
+import {t,guestRankingId,syncGuestScore} from './account.js?v=3090b02e14711fb1b9af'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -23,6 +23,7 @@ export async function renderLeaderboard(container, config, session) {
       db = sdk.getFirestore(app)
     }
 
+    if(!session?.signedIn)await Promise.race([syncGuestScore(),new Promise(r=>setTimeout(r,3500))])
     const q = sdk.query(
       sdk.collection(db, 'leaderboard'),
       sdk.orderBy('totalScore', 'desc'),
@@ -34,12 +35,13 @@ export async function renderLeaderboard(container, config, session) {
       .filter(r => (r.totalScore || 0) > 0)
 
     if (!rows.length) {
-      listEl.innerHTML = `<div class="lb-empty">${t('Be the first champion! Sign in and complete a level to claim #1.', 'كن أول بطل! سجّل دخول وأكمل أول مرحلة عشان تتصدّر القائمة.')}</div>`
+      listEl.innerHTML = `<div class="lb-empty">${t('Complete a level to claim first place!', 'أكمل مرحلة لتتصدر القائمة!')}</div>`
     } else {
-      const me = session?.uid
+      const me = session?.uid||guestRankingId()
       listEl.innerHTML = rows.map((r, i) => {
         const rank = i < 3 ? `<span class="lb-medal">${MEDALS[i]}</span>` : `<span class="lb-num">#${i + 1}</span>`
-        const initial = esc((r.name || '?').trim().charAt(0).toUpperCase())
+        const name=r.name==='Guest'?t('Guest','ضيف')+' #'+r.uid.slice(-5):r.name
+        const initial = esc((name || '?').trim().charAt(0).toUpperCase())
         const isMe = me && r.uid === me
         const abqDone = r.games?.abqareno?.done ?? 0
         const meta = t(`${abqDone}/6 levels`, `${abqDone}/6 مراحل`)
@@ -48,7 +50,7 @@ export async function renderLeaderboard(container, config, session) {
             <div class="lb-rank">${rank}</div>
             <div class="lb-avatar" aria-hidden="true">${initial}</div>
             <div class="lb-player">
-              <strong>${esc(r.name)}${isMe ? ` <em>(${t('You', 'أنت')})</em>` : ''}</strong>
+              <strong>${esc(name)}${isMe ? ` <em>(${t('You', 'أنت')})</em>` : ''}</strong>
               <small>${meta}</small>
             </div>
             <div class="lb-score"><b>${Number(r.totalScore).toLocaleString()}</b><span>${t('pts', 'نقطة')}</span></div>
@@ -59,8 +61,8 @@ export async function renderLeaderboard(container, config, session) {
 
     if (footEl) {
       footEl.textContent = session?.signedIn
-        ? t('Your score updates automatically across all Abcareno Studios games.', 'نقاطك بتتحدّث تلقائيًا عبر كل ألعاب Abcareno Studios.')
-        : t('Sign in with Google to save your progress and appear on the leaderboard!', 'سجّل دخول بحساب جوجل عشان تحفظ تقدّمك واسمك يظهر في لوحة الأبطال!')
+        ? t('Complete Abcareno levels to update your score.', 'أكمل مراحل عبقرينو لتحديث نقاطك.')
+        : t('Guests rank anonymously. Sign in to keep progress across devices.', 'يظهر الضيوف بأسماء مستعارة. سجّل الدخول لحفظ تقدمك عبر الأجهزة.')
     }
   } catch {
     listEl.innerHTML = `<div class="lb-empty">${t('Could not load leaderboard right now.', 'تعذّر تحميل لوحة الأبطال حاليًا.')}</div>`

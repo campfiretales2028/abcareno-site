@@ -1,6 +1,6 @@
 import {Run,gear} from './engine.js'
 import {Saves} from './save.js'
-import {draw,resize,loadArt as refreshArt} from './art.js?v=boot1'
+import {draw,resize,loadArt} from './art.js?v=boot1'
 // Optional telemetry must never prevent the menu from opening.
 let track=()=>{}
 
@@ -139,6 +139,7 @@ const back=button('menu',t('Back','رجوع'))
 const start=()=>button('start',t('Play now','العب الآن'),'primary')
 const shop=t('Armory','الأسلحة')
 function panel(mode){
+  const stopped=screen==='paused'&&mode==='dead'
   screen=mode
   const live=mode==='play',menu=mode==='menu'
   document.body.className=live?'play':menu?'':'modal'
@@ -174,7 +175,7 @@ function panel(mode){
       const sec=Math.max(0,Math.round(run.time||0))
       const lvl='wave_'+(run.wave||1)
       if(win)track('level_complete',{gameId:SURV_GAME_ID,level:lvl,sessionSec:sec,doneCount:run.wave||1})
-      track('game_exit',{gameId:SURV_GAME_ID,level:lvl,sessionSec:sec,doneCount:run.wave||1,completedNew:win?1:0})
+      track('game_exit',{gameId:SURV_GAME_ID,level:lvl,stage:win?'won':stopped?'exit':'failed',sessionSec:sec,doneCount:run.wave||1,completedNew:win?1:0})
     }
     head=win?t('Scarab defeated!','هزمت الجعران!'):t('Run over','انتهت الجولة')
     desc=coin+'+'+reward.coins+'　'+t('Score ','النتيجة ')+run.score+'　'+t('Kills ','الأعداء ')+run.kills
@@ -199,6 +200,7 @@ $('panel').onclick=async e=>{
   }
   if(screen==='choice'){run.upgrade(k);panel(run.phase);return}
   if(k==='start'){
+    if(run&&screen==='dead')track('checkpoint',{gameId:SURV_GAME_ID,stage:'retry',level:'wave_'+(run.wave||1)})
     if(!saves.profile[weapon])weapon='storm'
     run=new Run(...bounds,weapon,sound);sound('dash')
     runTrackedExit=false
@@ -209,7 +211,7 @@ $('panel').onclick=async e=>{
       e.y=run.h*(.52+.37*Math.sin(angle))
     }
     panel('play')
-  }else if(k==='endless'){run.continue();panel('play')}
+  }else if(k==='endless'){runTrackedExit=false;run.continue();panel('play')}
   else if(k==='resume'){run.phase='play';panel('play')}
   else if(k==='finish'){run.phase='dead';panel('dead')}
   else panel(k)
@@ -222,9 +224,8 @@ $('pause').onclick=pause
 addEventListener('blur',()=>{if(screen==='play')pause()})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&screen==='play')pause()
-  if(document.hidden&&run&&!runTrackedExit){
-    runTrackedExit=true
-    track('game_exit',{gameId:SURV_GAME_ID,level:'wave_'+(run.wave||1),sessionSec:Math.max(0,Math.round(run.time||0)),doneCount:run.wave||1})
+  if(run&&!runTrackedExit&&screen!=='menu'){
+    track('checkpoint',{gameId:SURV_GAME_ID,stage:document.hidden?'background':'resumed',level:'wave_'+(run.wave||1),sessionSec:Math.round(run.time||0)})
   }
   if(!document.hidden)saves.sync()
 })
@@ -294,16 +295,16 @@ function frame(now){
   requestAnimationFrame(frame)
 }
 export async function startGame(progress){
-await refreshArt(progress)
-refresh()
-saves.init().then(async ()=>{
-  try{
-    const analytics=await import('../analytics.js')
-    const cfg=await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).catch(()=>({}))
-    await analytics.initAnalytics(cfg,{db:saves.db,sdk:saves.sdk})
-    track=analytics.track
-    track('page_view',{path:location.pathname,ref:analytics.getReferrerHost(),gameId:SURV_GAME_ID,signedIn:!!saves.uid})
-  }catch{}
-})
-requestAnimationFrame(frame)
+  await loadArt(progress)
+  refresh()
+  saves.init().then(async ()=>{
+    try{
+      const analytics=await import('../analytics.js')
+      const cfg=await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).catch(()=>({}))
+      await analytics.initAnalytics(cfg,{db:saves.db,sdk:saves.sdk})
+      track=analytics.track
+      track('page_view',{path:location.pathname,ref:analytics.getReferrerHost(),gameId:SURV_GAME_ID,signedIn:!!saves.uid})
+    }catch{}
+  })
+  requestAnimationFrame(frame)
 }

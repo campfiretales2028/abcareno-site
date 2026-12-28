@@ -69,10 +69,24 @@
       <div id="funnel-bars"></div>
     </div>
     <div class="panel">
-      <div class="panel-head"><h2>Checkpoint Drop-off Hotspots</h2><small>Where players pause or stop most often</small></div>
+      <div class="panel-head"><h2>Checkpoint activity</h2><small>Checkpoint events and saved checkpoints</small></div>
       <div id="checkpoint-bars"></div>
       <div class="panel-head" style="margin-top:8px"><h2>Play Session Duration</h2><small>Distribution of play length</small></div>
       <div id="session-bars"></div>
+    </div>
+  </section>
+  <section class="grid-2-eq">
+    <div class="panel">
+      <div class="panel-head"><h2>Where play stopped</h2><small>Exits and tabs left in the background for 5+ minutes with no later play event. Backgrounding can be temporary.</small></div>
+      <div id="stop-bars"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Difficulty signals</h2><small>Observed actions by level or wave. Repeated attempts can also mean practice.</small></div>
+      <div id="friction-bars"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>Player-reported problems</h2><small>One or two stars and negative tags by last level. One response can include multiple tags.</small></div>
+      <div id="problem-bars"></div>
     </div>
   </section>
 
@@ -155,5 +169,5 @@
     <div class="table-wrap"><table><thead><tr><th>Time</th><th>Stage</th><th>Device / Lang</th><th>Message</th></tr></thead><tbody id="errors-body"></tbody></table></div>
   </section>
 </main>
-<script type="module" src="/admin.js?v=bc57df353b14a4cd5794"></script>
+<script type="module" src="/admin.js?v=3090b02e14711fb1b9af"></script>
 </body></html>

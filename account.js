@@ -71,6 +71,43 @@ async function isCurrentUserAdmin(){
  }catch{adminCheckResult=false}
  return adminCheckResult
 }
+// A separate Auth instance never turns a local player into a signed-in cloud user.
+let guestApp,guestSync=Promise.resolve()
+const lastGuest='studio:guest-ranking'
+export function guestRankingId(){
+ try{return JSON.parse(localStorage.getItem(lastGuest))?.uid}catch{return null}
+}
+export function syncGuestScore(){
+ guestSync=guestSync.then(async()=>{
+  if(!auth||!F||!record)return
+  const previous=JSON.parse(localStorage.getItem(lastGuest)||'null')
+  const local=read(guest)?.data
+  const done=local?.done.length||0
+  if(!done)return
+  const merged=owner()&&local.done.every(id=>record.data.done.includes(id))
+  if(merged&&!previous?.uid)return
+  if(!merged&&(auth.currentUser||key!==guest||previous?.done===done))return
+  guestApp??=F.initializeApp(auth.app.options,'guest-ranking')
+  const anonymous=F.getAuth(guestApp)
+  await anonymous.authStateReady()
+  if(merged&&!anonymous.currentUser)return
+  const user=anonymous.currentUser||(await F.signInAnonymously(anonymous)).user
+  if(!user.isAnonymous)return
+  const entry=F.doc(F.getFirestore(guestApp),'leaderboard',user.uid)
+  if(merged){
+   if(previous.uid!==user.uid)return
+   await F.deleteDoc(entry)
+   localStorage.setItem(lastGuest,JSON.stringify({done}))
+  }else{
+   if(auth.currentUser)return
+   const score=calcAbqarenoScore(local)
+   await F.setDoc(entry,{name:'Guest',totalScore:score,gamesCount:1,
+    games:{abqareno:{score,done}},updatedAt:F.serverTimestamp()})
+   localStorage.setItem(lastGuest,JSON.stringify({uid:user.uid,done}))
+  }
+ }).catch(()=>console.warn('Guest ranking pending'))
+ return guestSync
+}
 async function syncLeaderboard(data){
  if(!owner()||!db||!F?.setDoc)return
  try{
@@ -90,6 +127,7 @@ async function syncLeaderboard(data){
    games:{abqareno:{score,done}},
    updatedAt:F.serverTimestamp()
   })
+  syncGuestScore()
  }catch{}
 }
 async function push(){
@@ -212,8 +250,8 @@ export async function connect(indicator){
  let config={}
  try{
   config=await (await fetch('/config.json?v=bc57df353b14a4cd5794',{signal:AbortSignal.timeout(4000)})).json()
-  if(config.firebase && (signin || localStorage.getItem('studio-account'))){
-   const sdk=await timeout(import('./firebase.bundle.js?v=bc57df353b14a4cd5794'))
+  if(config.firebase && (signin || sync || localStorage.getItem('studio-account') || record.data.done.length)){
+   const sdk=await timeout(import('./firebase.bundle.js?v=guest1'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)
@@ -235,11 +273,14 @@ export async function connect(indicator){
     record={...record,data:next,dirty:key!==guest}
     if(persist()&&record.dirty)status(offline)
     for(const fn of saveListeners){try{fn(prev,next)}catch{}}
+    if(key===guest&&prev.done.length!==next.done.length)syncGuestScore()
     push()
    }
   }
  }
  addEventListener('online',push)
+ addEventListener('online',syncGuestScore)
+ if(sync&&key===guest)syncGuestScore()
  return config
 }
 

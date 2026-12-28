@@ -20,6 +20,13 @@ window.aquaStats = {
     exitSent = false
     track('game_start', {gameId: GAME_ID})
   },
+  signal(stage,seconds,level){
+    track('checkpoint',{gameId:GAME_ID,stage,sessionSec:seconds,level})
+  },
+  resume(seconds,z){
+    exitSent=false
+    this.signal('resumed',seconds,section(z))
+  },
   finish(rank, sec, gates) {
     exitSent = true
     const s = Math.max(0, Math.round(sec || 0))
@@ -27,20 +34,23 @@ window.aquaStats = {
     if (won) track('level_complete', {gameId: GAME_ID, level: 'reef_run', sessionSec: s, doneCount: 1})
     track('game_exit', {
       gameId: GAME_ID,
-      level: 'place_' + (rank || 8),
+      level: 'place_' + (rank || 8),stage:'finished',
       sessionSec: s,
       doneCount: won ? 1 : 0,
       completedNew: won ? 1 : 0
     })
   },
-  exit(sec, rank) {
+  exit(sec, z) {
     if (!started || exitSent) return
     exitSent = true
-    track('game_exit', {
+    track('checkpoint', {
       gameId: GAME_ID,
-      level: 'reef_run',
+      level: section(z),stage:'background',
       sessionSec: Math.max(0, Math.round(sec || 0)),
       doneCount: 0
     })
   }
+}
+function section(z){
+  return Math.abs(z-412)<15?'rock_gap':Math.floor(z/100)*100+'m'
 }

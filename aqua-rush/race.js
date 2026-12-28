@@ -69,7 +69,7 @@ function reset(){
   }))
 }
 function start(){reset();resume();sound.play('boost',1.2);window.aquaStats?.start()}
-function resume(){mode='race';sound.race(true);$('#panel').hidden=true;$('#pad').hidden=false}
+function resume(){if(mode==='pause'&&clock)window.aquaStats?.resume(clock,player.z);mode='race';sound.race(true);$('#panel').hidden=true;$('#pad').hidden=false}
 function panel(paused){
   sound.race(false)
   if(!paused){sound.play('finish');window.aquaStats?.finish(rank,clock,player?.gates||0)}
@@ -141,7 +141,7 @@ onkeydown=e=>{
 }
 onkeyup=e=>keys.delete(mapping[e.code])
 onblur=()=>{if(mode==='race')panel(true)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='race'){window.aquaStats?.exit(clock,rank);panel(true)}})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='race'){window.aquaStats?.exit(clock,player.z);panel(true)}})
 function say(text){notice=text;until=clock+.8}
 function depth(o){return o.y+(o.type==='jelly'?.52*Math.sin(clock*2+o.z):0)}
 function step(dt){
@@ -162,8 +162,10 @@ function step(dt){
   if(wall){
     if(p.y<minDepth||p.y>maxDepth||Math.abs(p.x-wall.x)>clearance){
       if(!p.blocked){sound.play('rock');p.hit=.28;p.boost=0}
+      if(!p.blocked)window.aquaStats?.signal('collision',clock,'rock_gap')
       p.blocked=wall
     }else{
+      if(p.blocked)window.aquaStats?.signal('recovered',clock,'rock_gap')
       p.blocked=null
       p.z=next
       say('Through the gap!')

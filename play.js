@@ -1,4 +1,5 @@
-import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=bc57df353b14a4cd5794'
+import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=3090b02e14711fb1b9af'
+import {ids} from './save.js?v=bc57df353b14a4cd5794'
 import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=bc57df353b14a4cd5794'
 import {openFeedbackModal} from './feedback.js?v=bc57df353b14a4cd5794'
 import {syncAndCheckAwards} from './awards.js?v=bc57df353b14a4cd5794'
@@ -43,10 +44,10 @@ const frame=document.querySelector('#game-view')
 const base='/game/'+lang+'/'
 let build
 async function manifest(){
- const response=await fetch(base+'manifest.json',{cache:'no-store',signal:AbortSignal.timeout(15000)})
+ const response=await fetch(base+'manifest.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(15000)})
  if(!response.ok)throw Error('Could not load game manifest')
  const info=await response.json()
- if(!/^[a-f0-9]{20}$/.test(info.version))throw Error('Invalid build version')
+ if(info.language!==lang||!/^[a-f0-9]{20}$/.test(info.version))throw Error('Invalid game build')
  return info
 }
 addEventListener('pageshow',async event=>{
@@ -57,6 +58,11 @@ async function startEngine(config,data){
  // The inner viewport stays landscape, so touch coordinates match the rotated view.
  const win=frame.contentWindow,doc=frame.contentDocument
  win.studioSave=window.studioSave
+ win.studioSave.report=({level,stage})=>{
+  if(!/^[a-z0-9_]{1,40}$/.test(level)||!['entered','retry','failed','hint'].includes(stage))return
+  currentLevel=level
+  track('checkpoint',{gameId:GAME_ID,level,stage,sessionSec:sessionSec()})
+ }
  doc.documentElement.lang=lang
  doc.documentElement.style.cssText='margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#020716'
  doc.body.style.cssText='margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#020716'
@@ -104,17 +110,19 @@ async function startEngine(config,data){
 }
 retry.onclick=()=>location.reload()
 const get=window.fetch.bind(window)
-let startedAt=0,completedNew=0,lastCheckpointKey='',exitSent=false,stage='init'
+let startedAt=0,completedNew=0,lastCheckpointKey='',exitSent=false,stage='init',currentLevel=''
 const sessionSec=()=>startedAt?Math.max(0,Math.round((performance.now()-startedAt)/1000)):0
 const currentProgress=()=>{
  const data=getSession().data
- return {doneCount:data?.done?.length||0,lastLevel:data?.cp?.id||data?.done?.at(-1)||null}
+ const done=data?.done||[]
+ const active=data?.cp?.id
+ return {doneCount:done.length,lastLevel:currentLevel||(active&&!done.includes(active)?active:ids.find(id=>!done.includes(id))||'complete')}
 }
-function sendExit(){
+function sendExit(stage='exit'){
  if(exitSent||!startedAt)return
  exitSent=true
  const p=currentProgress()
- track('game_exit',{gameId:GAME_ID,sessionSec:sessionSec(),doneCount:p.doneCount,completedNew,level:p.lastLevel||undefined})
+ track('game_exit',{gameId:GAME_ID,stage,sessionSec:sessionSec(),doneCount:p.doneCount,completedNew,level:p.lastLevel})
 }
 let quickRateShown=false
 function showQuickRate(doneCount,lastLevel){
@@ -177,7 +185,13 @@ const handleExit=async e=>{
  sendExit()
 }
 back.onclick=handleExit
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')sendExit()})
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)sendExit('background')
+ else if(startedAt&&exitSent){
+  exitSent=false
+  track('checkpoint',{gameId:GAME_ID,stage:'resumed',level:currentProgress().lastLevel,sessionSec:sessionSec()})
+ }
+})
 async function file(url){
  const response=await get(url,{signal:AbortSignal.timeout(90000)})
  if(!response.ok)throw Error(url)
@@ -187,20 +201,22 @@ async function checkSiteVersion(){
  try{
   const res=await fetch('/version.json?t='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(4000)})
   if(!res.ok)return
-  const {v}=await res.json()
-  if(!v)return
+  const {v,version,gameVersion}=await res.json()
+  const current=version||v
+  if(!current)return
   const prev=localStorage.getItem('studio-build-ver')
-  if(prev&&prev!==v&&!sessionStorage.getItem('studio-reloaded-'+v)){
-   sessionStorage.setItem('studio-reloaded-'+v,'1')
-   localStorage.setItem('studio-build-ver',v)
+  if(prev&&prev!==current&&!sessionStorage.getItem('studio-reloaded-'+current)){
+   sessionStorage.setItem('studio-reloaded-'+current,'1')
+   localStorage.setItem('studio-build-ver',current)
    location.reload()
    return
   }
-  localStorage.setItem('studio-build-ver',v)
+  localStorage.setItem('studio-build-ver',current)
+  return gameVersion
  }catch{}
 }
 async function play(){
- await checkSiteVersion()
+ const expected=await checkSiteVersion()
  const loadStart=performance.now()
  message.textContent=t('Preparing your adventure…','بنجهّز المغامرة…')
  const session=connect(document.querySelector('#sync')).then(async cfg=>{
@@ -210,7 +226,13 @@ async function play(){
   return cfg
  })
  stage='manifest'
- const {files,config,language,version}=await manifest()
+ let info=await manifest()
+ if(expected&&info.version!==expected){
+  await new Promise(resolve=>setTimeout(resolve,750))
+  info=await manifest()
+  if(info.version!==expected)throw Error('Build update in progress. Retry shortly.')
+ }
+ const {files,config,language,version}=info
  build=version
  player.dataset.version=build
  const canGzip=typeof DecompressionStream==='function'
@@ -251,7 +273,7 @@ async function play(){
  await startEngine(config,data)
   startedAt=performance.now()
   const p=currentProgress()
-  track('game_start',{gameId:GAME_ID,loadMs:Math.round(startedAt-loadStart),doneCount:p.doneCount,signedIn:getSession().signedIn})
+  track('game_start',{gameId:GAME_ID,level:p.lastLevel,loadMs:Math.round(startedAt-loadStart),doneCount:p.doneCount,signedIn:getSession().signedIn})
 
 }
 play().catch(async error=>{

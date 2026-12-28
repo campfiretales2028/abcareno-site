@@ -1,4 +1,4 @@
-import {connect, getSession, t, lang} from './account.js?v=bc57df353b14a4cd5794'
+import {connect, getSession, t, lang} from './account.js?v=3090b02e14711fb1b9af'
 import {initAnalytics, track, getReferrerHost} from './analytics.js?v=bc57df353b14a4cd5794'
 import {syncAndCheckAwards} from './awards.js?v=bc57df353b14a4cd5794'
 

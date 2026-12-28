@@ -172,6 +172,45 @@ export function generateInsights(m) {
   return insights
 }
 
+// Keep explicit exits, interrupted sessions and direct feedback separate.
+export function playSignals(events,feedback,now){
+  const rows=new Map(),last=new Map()
+  function row(game,level){
+    const key=game+':'+level
+    if(!rows.has(key)){
+      const title=GAMES.find(g=>g.id===game)?.name.split(' – ')[0]||game
+      const label=LEVEL_META.find(l=>l.id===level)?.label||level.replaceAll('_',' ')
+      rows.set(key,{game,level,label:title+' · '+label,exits:0,away:0,failed:0,retries:0,hints:0,
+        collisions:0,recovered:0,low:0,difficult:0,confusing:0,bugs:0,durations:[],sessions:new Set()})
+    }
+    return rows.get(key)
+  }
+  for(const e of [...events].sort((a,b)=>a.tsMs-b.tsMs)){
+    if(!e.gameId||!e.sid||!['game_start','checkpoint','game_exit','level_complete'].includes(e.type))continue
+    const session=e.gameId+':'+e.sid
+    last.set(session,e)
+    if(!e.stage||!e.level)continue
+    const r=row(e.gameId,e.level)
+    r.sessions.add(session)
+    const field={exit:'exits',failed:'failed',retry:'retries',hint:'hints',collision:'collisions',recovered:'recovered'}[e.stage]
+    if(typeof field==='string')r[field]++
+    if(e.stage==='exit'&&Number.isFinite(e.sessionSec))r.durations.push(e.sessionSec)
+  }
+  for(const e of last.values()){
+    if(e.stage==='background'&&e.level&&now-e.tsMs>=300000)row(e.gameId,e.level).away++
+  }
+  for(const f of feedback){
+    if(!f.gameId)continue
+    const r=row(f.gameId,f.lastLevel||'unspecified')
+    if(f.rating>=1&&f.rating<=2)r.low++
+    if(f.tags.includes('too_hard'))r.difficult++
+    if(f.tags.includes('confusing'))r.confusing++
+    if(f.tags.includes('lag_bug'))r.bugs++
+  }
+  return [...rows.values()].map(({sessions,durations,...r})=>({...r,sessions:sessions.size,
+    medianSec:durations.length?Math.round(percentile(durations,50)):null}))
+}
+
 export function computeMetrics({
   events = [],
   feedback = [],
@@ -251,9 +290,9 @@ export function computeMetrics({
     } else if (e.type === 'level_complete') {
       if (e.level && levelEventVisitors[e.level] && e.vid) levelEventVisitors[e.level].add(e.vid)
     } else if (e.type === 'checkpoint') {
-      if (e.level && checkpointCounts[e.level] !== undefined) checkpointCounts[e.level]++
+      if (!e.stage && e.level && Object.hasOwn(checkpointCounts,e.level)) checkpointCounts[e.level]++
     } else if (e.type === 'game_exit') {
-      if (typeof e.sessionSec === 'number' && e.sessionSec > 0) sessionSecs.push(e.sessionSec)
+      if (e.stage!=='background' && typeof e.sessionSec === 'number' && e.sessionSec > 0) sessionSecs.push(e.sessionSec)
     }
   }
 
@@ -477,6 +516,7 @@ export function computeMetrics({
     },
     funnel,
     checkpointHotspots,
+    signals:playSignals(currEvents,currFeedback,nowMs),
     sessionBuckets,
     cloudProgressDist,
     satisfaction: {
