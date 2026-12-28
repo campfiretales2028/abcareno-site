@@ -104,9 +104,12 @@ function target(z){
 }
 function course(){
   const list=[]
-  for(let z=14;z<finish;z+=14){
+  // Place single cues at bends and approaches, independently of the scenery.
+  const markers=[19,56,97,134,172,209,244,274,312,342,372,401,441,481,519,
+    553,589,624,654,690,725,765,802,837,872,910,946,983,1020,1059,1097]
+  for(const [index,z] of markers.entries()){
     const [x,y]=target(z)
-    list.push({z,x,y,type:z%70===0?'gate':'arrow'})
+    list.push({z,x,y,type:index%2?'gate':'arrow'})
   }
   for(let i=1;i<=15;i++){
     const [x,y]=line[i],z=i*70
@@ -283,7 +286,8 @@ function step(dt){
     }else if(o.type==='gate'){p.boost=Math.min(3,p.boost+1.45);p.gates++;sound.play('boost');say('Current boost!')}
     else{
       sound.play('shell',.95+(p.shells%5)*.05)
-      if(++p.shells%10===0){p.bc=Math.max(0,p.bc-2);say('Boost recharge −2s')}
+      p.shells+=4
+      if(p.shells%10<4){p.bc=Math.max(0,p.bc-2);say('Boost recharge −2s')}
     }
   }
   for(const f of pack){
@@ -424,10 +428,20 @@ function prepareSand(){
   road.drawImage(paving,0,0,768,1152)
   road.save();road.translate(0,2304);road.scale(1,-1)
   road.drawImage(paving,0,0,768,1152);road.restore()
-  const fade=road.createLinearGradient(0,0,768,0)
-  for(const stop of [0,.075,.925,1])fade.addColorStop(stop,stop===0||stop===1?'transparent':'#000')
+  // Broken areas of exposed stone, with sand showing between them.
+  const mask=document.createElement('canvas')
+  mask.width=768;mask.height=2304
+  const m=mask.getContext('2d')
+  for(const [x,y,rx,ry] of [[215,185,210,170],[415,268,125,136],[595,490,165,207],
+    [138,735,130,158],[336,1040,298,190],[547,1145,197,210],[560,1570,205,165],
+    [183,1782,175,237],[329,1893,130,166],[560,2140,188,142]]){
+    m.save();m.translate(x,y);m.scale(rx,ry)
+    const fade=m.createRadialGradient(0,0,.42,0,0,1)
+    fade.addColorStop(0,'#000');fade.addColorStop(1,'transparent')
+    m.fillStyle=fade;m.fillRect(-1,-1,2,2);m.restore()
+  }
   road.globalCompositeOperation='destination-in'
-  road.fillStyle=fade;road.fillRect(0,0,768,2304)
+  road.drawImage(mask,0,0)
   ctx.drawImage(floorMap,0,0,4096,256,0,256,4096,256)
 }
 // Isolated outcrops outside the swimming range, with open water between them.
@@ -445,7 +459,7 @@ const gardens=[[10,11,9,1],[8,-11,6,2],[29,15,5,2]]
 for(let i=0;i<285;i++){
   const at=6+i*3.96,side=Math.sin(i*4.83)>0?1:-1
   if(gaps.some(g=>Math.abs(at-g.z)<12))continue
-  const x=target(at)[0]+side*(11.8+5*(1+Math.cos(i*7.52)))
+  const x=side*(12+8*(1+Math.cos(i*7.52)))
   gardens.push([at,x,3+4*Math.abs(Math.sin(i*3.25)),[2,3,2,1,3,2,3][i%7]])
   if(i%3===1)gardens.push([at+3,x+side*3,2.6])
   if(i%2===0)gardens.push([at+1,-side*(24+9*Math.sin(i*1.84)),5+i%7,i%3+1])
@@ -539,9 +553,11 @@ function draw(t){
       const mid=1792+wrap((cx+follow+dx*.34*d)*7)
       const y0=Math.round(edge),y1=Math.round(bottom)
       if(y1>y0)seabed.drawImage(floorMap,mid-width/2,wrap(-(z+d)*7),width,step*7,0,y0+80,1360,y1-y0)
-      const at=z+d-step*.5,u=project(at,target(at)[0],floorAt(at))
+      const at=z+d-step*.5
+      const scatter=9*Math.sin(at*.057+1.8)+4*Math.sin(at*.103)
+      const u=project(at,scatter,floorAt(at))
       const srcY=((-at*30%2304)+2304)%2304
-      const h=Math.max(.5,step*30),w=(25.6+1.4*Math.sin(at*.14))*u.s
+      const h=Math.max(.5,step*30),w=36*u.s
 
       if(y1>y0)seabed.drawImage(trail,0,clamp(srcY-h/2,0,2304-h),768,h,80+u.x-w/2,y0+80,w,y1-y0)
       if(y1>y0){
@@ -579,17 +595,22 @@ function draw(t){
   function arrow(at,boost){
     const a=project(at,target(at)[0],floorAt(at))
     if(a.y>skyline(at)+1)return
-    const turn=clamp((center(at+7)[0]-center(at-7)[0])/10,-1,1)
-    const length=boost?3.2:5
+    const racer=project(z,p.x,p.y)
+    const overlap=clamp((158-Math.abs(a.x-racer.x))/68,0,1)
+    const lift=clamp((at-z-4)/6,0,1)*overlap
+    a.y-=clamp(a.y-racer.y+151,0,150)*lift
+    const ahead=at+15
+    const turn=clamp((center(ahead)[0]-center(at)[0]+target(ahead)[0]-target(at)[0])/15,-1,1)
+    const length=5
     // Project the marker on the local slope so the tip can't fold over a crest.
     const rise=project(at-1,0,floorAt(at-1)).y-project(at+1,0,floorAt(at+1)).y
-    const reach=clamp(rise*length*.5,a.s*(boost?.8:1.25),a.s*3)
+    const reach=clamp(rise*length*.5,a.s*1.25,a.s*3)
     // A forked, luminous wake fans out toward the approaching camera.
     function point(x,d){
       const pos=at+d*length
       const bend=turn*(2.7*d+1.25*d*d)
       const u=project(pos,target(pos)[0]+bend+x,floorAt(pos)-.18)
-      return [u.x,a.y-.1*a.s-d*reach]
+      return [u.x,a.y-.65*a.s-d*reach]
     }
     const tail=point(0,-1),head=point(0,1)
     const glow=c.createLinearGradient(...tail,...head)
@@ -607,7 +628,7 @@ function draw(t){
     const base=point(0,.21),angle=Math.atan2(head[1]-base[1],head[0]-base[0])
     const wing=a.s*1.25,wx=Math.sin(angle)*wing,wy=-Math.cos(angle)*wing
     c.beginPath();c.moveTo(...head);c.lineTo(base[0]+wx,base[1]+wy);c.lineTo(base[0]-wx,base[1]-wy)
-    c.closePath();c.fillStyle='#fff';c.fill();c.fill()
+    c.closePath();c.fillStyle=boost?'#50ffcb':'#fff';c.fill();c.fill()
     c.shadowBlur=0;c.strokeStyle='#ffffffd0';c.lineWidth=Math.max(.7,a.s*.036)
     for(let i=0;i<5;i++){
       const d=.23-i*.215
@@ -685,9 +706,9 @@ function draw(t){
     if(o.type==='crate')queue.push([o.z,()=>{shadow(project(o.z,o.x,floorAt(o.z)),3*u.s);crate(u)}])
     else if(o.type==='jelly')queue.push([o.z,()=>sprite(9,u.x,u.y,4.2*u.s,.1*Math.sin(t*3))])
     else{
-      c.globalAlpha=clamp((62+z-o.z)/30,0,1)
-      if(o.type==='gate'){arrow(o.z+3,true);arrow(o.z-3,true)}
-      else arrow(o.z,false)
+      if(o.z<z||o.z>=z+58)continue
+      c.globalAlpha=clamp((58+z-o.z)/19,0,1)
+      arrow(o.z,o.type==='gate')
     }
   }
   c.globalAlpha=1
