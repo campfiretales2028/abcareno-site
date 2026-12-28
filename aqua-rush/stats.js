@@ -52,5 +52,6 @@ window.aquaStats = {
   }
 }
 function section(z){
-  return Math.abs(z-412)<15?'rock_gap':Math.floor(z/100)*100+'m'
+  const gap=[412,665,813,994].find(at=>Math.abs(z-at)<15)
+  return gap?'gap_'+gap+'m':Math.floor(z/100)*100+'m'
 }

@@ -181,7 +181,7 @@ export function playSignals(events,feedback,now){
       const title=GAMES.find(g=>g.id===game)?.name.split(' – ')[0]||game
       const label=LEVEL_META.find(l=>l.id===level)?.label||level.replaceAll('_',' ')
       rows.set(key,{game,level,label:title+' · '+label,exits:0,away:0,failed:0,retries:0,hints:0,
-        collisions:0,recovered:0,low:0,difficult:0,confusing:0,bugs:0,durations:[],sessions:new Set()})
+        collisions:0,recovered:0,caught:0,low:0,difficult:0,confusing:0,bugs:0,durations:[],sessions:new Set()})
     }
     return rows.get(key)
   }
@@ -192,7 +192,7 @@ export function playSignals(events,feedback,now){
     if(!e.stage||!e.level)continue
     const r=row(e.gameId,e.level)
     r.sessions.add(session)
-    const field={exit:'exits',failed:'failed',retry:'retries',hint:'hints',collision:'collisions',recovered:'recovered'}[e.stage]
+    const field={exit:'exits',failed:'failed',retry:'retries',hint:'hints',collision:'collisions',recovered:'recovered',caught:'caught'}[e.stage]
     if(typeof field==='string')r[field]++
     if(e.stage==='exit'&&Number.isFinite(e.sessionSec))r.durations.push(e.sessionSec)
   }

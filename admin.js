@@ -1,4 +1,4 @@
-import {computeMetrics, GAMES, TAG_META} from './admin-metrics.js?v=3090b02e14711fb1b9af'
+import {computeMetrics, GAMES, TAG_META} from './admin-metrics.js?v=trench1'
 
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -279,8 +279,8 @@ function render() {
   }
   signals('#stop-bars',r=>r.exits+r.away,r=>
     `${r.exits} exits · ${r.away} background`+(r.medianSec===null?'':` · median session ${r.medianSec}s at exit`))
-  signals('#friction-bars',r=>r.failed+r.retries+r.hints+r.collisions,r=>r.game==='aqua-rush'
-    ?`${r.collisions} collisions · ${r.recovered} cleared`
+  signals('#friction-bars',r=>r.failed+r.retries+r.hints+r.collisions+r.caught,r=>r.game==='aqua-rush'
+    ?(r.caught?`${r.caught} shark hits`:`${r.collisions} collisions · ${r.recovered} cleared`)
     :`${r.failed} failures · ${r.retries} retries · ${r.hints} hints`)
   signals('#problem-bars',r=>r.low+r.difficult+r.confusing+r.bugs,r=>
     `${r.low} low ratings · ${r.difficult} too hard · ${r.confusing} confusing · ${r.bugs} lag or bugs`)

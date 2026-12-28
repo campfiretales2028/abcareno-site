@@ -1,4 +1,5 @@
 'use strict'
+const arabic=document.documentElement.lang==='ar'
 const $=s=>document.querySelector(s), c=$('canvas').getContext('2d')
 const reef=new Image(),fish=new Image(),rear=new Image()
 const rock=new Image(),turnsAtlas=new Image(),pass=new Image(),sand=new Image()
@@ -8,22 +9,36 @@ lagoon.src='/aqua-rush/lagoon.png';gardenAtlas.src='/aqua-rush/gardens.png'
 const paving=new Image(),trail=document.createElement('canvas')
 paving.src='/aqua-rush/paving.png?v=2'
 rock.src='/aqua-rush/boulder.png';turnsAtlas.src='/aqua-rush/turns.png'
+const vertical=new Image(),wildlife=new Image()
+vertical.src='/aqua-rush/pitch.png';wildlife.src='/aqua-rush/wildlife.png'
 // Open water between the boulders. Positive y points down.
-const gaps=[{z:412,x:3}]
-const gapWidth=4.95,roof=.15,bed=5.85,body=1.78
-const clearance=gapWidth-body,minDepth=roof+body,maxDepth=bed-body
+const body=1.78,bed=5.85
+const gaps=[
+  {z:412,x:3,drop:0,width:4.95},
+  {z:665,x:-4,drop:2.6,width:4.6},
+  {z:813,x:4,drop:4,width:4.3},
+  {z:994,x:-4,drop:5.5,width:4}
+]
+function trench(at){
+  const gap=gaps.find(g=>Math.abs(g.z-at)<68)
+  return gap?gap.drop*(.5+.5*Math.cos(Math.PI*(at-gap.z)/68)):0
+}
+const floorAt=at=>bed+trench(at)
+const opening=g=>g.width-body
+const minimum=g=>1.93+g.drop
+let hunters=[]
 const nearRocks=z=>gaps.some(g=>Math.abs(z-g.z)<35)
 function guidance(p,g){
-  if(p.y<minDepth)return '↓'
-  if(p.x<g.x-clearance)return '→'
-  if(p.x>g.x+clearance)return '←'
+  if(p.y<minimum(g))return '↓'
+  if(p.x<g.x-opening(g))return '→'
+  if(p.x>g.x+opening(g))return '←'
   return ''
 }
 reef.src='/aqua-rush/ocean.png';fish.src='/aqua-rush/fish.png';rear.src='/aqua-rush/rear.png'
 const tau=2*Math.PI,clamp=(x,l,h)=>Math.max(l,Math.min(x,h)),mix=(a,b,t)=>a+(b-a)*t
 const finish=1120,keys=new Set(),stick={x:0,y:0,id:null}
 let mode='title',player,pack,clock=0,objects,notice='',until=0,rank=1,best=0
-try{best=Number(localStorage.getItem('aqua.reef.open.best'))||0}catch{}
+try{best=Number(localStorage.getItem('aqua.reef.trench.best'))||0}catch{}
 // Course coordinates are lateral, depth below surface, and forward distance.
 // Cubic interpolation keeps the heading continuous at each 70 m marker.
 const route=[[0,0],[-37,2],[-91,3],[-95,-7],[-61,-15],[-40,2],[-5,12],
@@ -42,7 +57,11 @@ const line=[[0,0],[-5,0],[-4,0],[2,0],[5,0],[1,1],[3,3],[5,0],[-1,0],[-5,0],
  [-4,0],[4,0],[5,0],[-3,0],[-5,0],[2,0],[0,0]]
 function target(z){
   const n=clamp(z/70,0,16),i=Math.min(15,Math.floor(n)),t=(1-Math.cos((n-i)*Math.PI))/2
-  return [mix(line[i][0],line[i+1][0],t),mix(line[i][1],line[i+1][1],t)]
+  const x=mix(line[i][0],line[i+1][0],t),y=mix(line[i][1],line[i+1][1],t)
+  const gap=gaps.find(g=>Math.abs(g.z-z)<45)
+  if(!gap)return [x,y]
+  const weight=clamp((45-Math.abs(gap.z-z))/28,0,1)
+  return [mix(x,gap.x,weight),mix(y,3,weight)+trench(z)]
 }
 function course(){
   const list=[]
@@ -60,9 +79,10 @@ function course(){
   return list.sort((a,b)=>a.z-b.z)
 }
 function reset(){
+  hunters=[190,550,918].map((z,i)=>({z,x:i%2?-8:8,y:-2,active:false,locked:false,spent:false}))
   keys.clear();release()
   objects=course();clock=0;rank=1;notice='';until=0
-  player={item:null,shark:0,x:0,y:0,z:0,vx:0,vy:0,beat:0,speed:16,blocked:null,hit:0,boost:0,shield:0,slow:0,bc:0,sc:0,shells:0,gates:0}
+  player={pitch:0,caught:0,item:null,shark:0,x:0,y:0,z:0,vx:0,vy:0,beat:0,speed:16,blocked:null,hit:0,boost:0,shield:0,slow:0,bc:0,sc:0,shells:0,gates:0}
   pack=[18.35,18.1,17.85,17.65,17.4,17.15,16.95].map((speed,i)=>({
     stun:0,ink:0,vortex:0,
     x:[-5,5,-3,3,-6,6,0][i],y:[0,1,-2,2,3,-3,-2][i],z:[5,6,14,16,24,27,34][i],speed,id:i+1
@@ -144,28 +164,57 @@ onblur=()=>{if(mode==='race')panel(true)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='race'){window.aquaStats?.exit(clock,player.z);panel(true)}})
 function say(text){notice=text;until=clock+.8}
 function depth(o){return o.y+(o.type==='jelly'?.52*Math.sin(clock*2+o.z):0)}
+// The shark tracks the racer until its final lunge. Once locked it cannot turn.
+function hunt(p,dt){
+  for(const h of hunters){
+    if(h.spent){
+      if(h.passTime>0)h.passTime=Math.max(0,h.passTime-dt)
+      continue
+    }
+    if(h.z-p.z>56)continue
+    if(!h.active&&h.z<p.z){h.spent=true;continue}
+    h.active=true
+    h.z-=9*dt
+    if(!h.locked){
+      h.x+=clamp(p.x-h.x,-10*dt,10*dt)
+      h.y+=clamp(p.y-h.y,-7*dt,7*dt)
+      h.locked=h.z-p.z<19
+    }
+    if(h.z-p.z>1.6)continue
+    h.spent=true;h.passTime=.48;h.side=h.x<p.x?-1:1
+    if(Math.hypot(p.x-h.x,p.y-h.y)>2.75){say(arabic?'أفلتّ من القرش!':'Dodged!');continue}
+    if(p.shield){sound.play('shield');say(arabic?'الدرع صدّ القرش!':'Shark blocked!');continue}
+    p.caught=2;p.boost=0;p.hit=.28
+    sound.play('sting')
+    window.aquaStats?.signal('caught',clock,'shark_'+Math.round(p.z/100)*100+'m')
+  }
+}
 function step(dt){
   const p=player;clock+=dt
   for(const k of ['shark','boost','shield','bc','sc','slow'])p[k]=Math.max(0,p[k]-dt)
   const push=(a,b,v)=>clamp(Number(keys.has(a))-Number(keys.has(b))+v,-1,1)
   p.vx=mix(p.vx,push('right','left',stick.x)*12,1-Math.exp(-12*dt))
   p.vy=mix(p.vy,push('down','up',stick.y)*9,1-Math.exp(-12*dt))
+  p.pitch=mix(p.pitch,p.vy/9,1-Math.exp(-10*dt))
   const prev=p.z,oldX=p.x,oldY=p.y
   p.hit=Math.max(0,p.hit-dt)
   const wide=clamp((Math.abs(p.x-target(prev)[0])-4)/6,0,1)
-  const next=prev+16*dt*(p.boost?1.53:1)*(p.slow?.5:1)*(1-.37*wide)
+  const travel=Math.max(0,dt-p.caught)
+  p.caught=Math.max(0,p.caught-dt)
+  if(p.caught<1e-8)p.caught=0
+  const next=prev+16*travel*(p.boost?1.53:1)*(p.slow?.5:1)*(1-.37*wide)
   const wall=gaps.find(g=>prev<=g.z-body&&next>=g.z-body)
   p.z=wall?wall.z-body:next
   const a=center(prev),b=center(p.z)
   p.x=clamp(p.x+p.vx*dt-.33*(b[0]-a[0]),-11,11)
-  p.y=clamp(p.y+p.vy*dt-.08*(b[1]-a[1]),-3.9,3.9)
+  p.y=clamp(p.y+p.vy*dt-.08*(b[1]-a[1]),-3.9,floorAt(p.z)-1.95)
   if(wall){
-    if(p.y<minDepth||p.y>maxDepth||Math.abs(p.x-wall.x)>clearance){
+    if(p.y<minimum(wall)||Math.abs(p.x-wall.x)>opening(wall)){
       if(!p.blocked){sound.play('rock');p.hit=.28;p.boost=0}
-      if(!p.blocked)window.aquaStats?.signal('collision',clock,'rock_gap')
+      if(!p.blocked)window.aquaStats?.signal('collision',clock,'gap_'+wall.z+'m')
       p.blocked=wall
     }else{
-      if(p.blocked)window.aquaStats?.signal('recovered',clock,'rock_gap')
+      if(p.blocked)window.aquaStats?.signal('recovered',clock,'gap_'+wall.z+'m')
       p.blocked=null
       p.z=next
       say('Through the gap!')
@@ -173,9 +222,10 @@ function step(dt){
   }
   // Slide along the inside surfaces until the tail clears the back of the stack.
   for(const g of gaps)if(p.z>g.z-body&&p.z<g.z+body+3){
-    p.x=clamp(p.x,g.x-clearance,g.x+clearance)
-    p.y=clamp(p.y,minDepth,maxDepth)
+    p.x=clamp(p.x,g.x-opening(g),g.x+opening(g))
+    p.y=clamp(p.y,minimum(g),floorAt(p.z)-body)
   }
+  hunt(p,dt)
   p.speed=Math.hypot(p.z-prev,p.x-oldX,p.y-oldY)/dt
   p.beat+=tau*(.54+.093*p.speed)*dt
   for(const o of objects){
@@ -207,14 +257,14 @@ function step(dt){
     f.y=mix(f.y,clamp(y*.5+2.5*Math.cos(clock*.75+f.id*4),-3.9,3.9),dt*2*spread)
     for(const g of gaps){
       const margin=Math.max(0,Math.abs(f.z-g.z)-6)*.27
-      f.y=Math.max(f.y,2.45-margin)
-      f.x=clamp(f.x,g.x-clearance-margin,g.x+clearance+margin)
+      f.y=Math.max(f.y,minimum(g)+.5-margin)
+      f.x=clamp(f.x,g.x-opening(g)-margin,g.x+opening(g)+margin)
     }
   }
   rank=1+pack.filter(f=>f.z>p.z).length
   if(p.z>=finish){
     best=best?Math.min(best,clock):clock
-    try{localStorage.setItem('aqua.reef.open.best',best)}catch{}
+    try{localStorage.setItem('aqua.reef.trench.best',best)}catch{}
     panel(false)
   }
 }
@@ -272,6 +322,13 @@ function swim(w,phase,bank,pitch){
   const row=beat*(pose===2?-1:1)>0?0:1
   const size=w*1.12
   c.save()
+  if(Math.abs(pitch)>.36){
+    const cell=vertical.width/2,down=pitch>0
+    c.rotate((down?-1:1)*.06*Math.sin(phase))
+    c.drawImage(vertical,beat>0?cell:0,down?cell:0,cell,cell,-size*.5,-size*.49+pitch*w*.05,size,size)
+    c.restore()
+    return
+  }
   c.scale(side,1)
   c.translate(0,-w*.16)
   c.rotate(-Math.abs(yaw)*.165+.084*Math.sin(phase-.7)*side)
@@ -298,7 +355,7 @@ function racer(i,x,y,w,t,bank=0,fast=false){
   const id=[0,1,2,3,4,5,4,2][i]
   if(!i)c.globalAlpha=1
   if(i>5)c.filter='hue-rotate(95deg)'
-  if(i===0)swim(w,mode==='race'?player.beat:t*6,bank,mode==='race'?player.vy/9:0)
+  if(i===0)swim(w,mode==='race'?player.beat:t*6,bank,mode==='race'?player.pitch:0)
   else sprite(id,0,0,w,Math.sin(t*9+i)*.06)
   c.restore()
 }
@@ -340,7 +397,7 @@ function garden(index,x,y,w){
 const gardens=[[10,11,9,1],[8,-11,6,2],[29,15,5,2]]
 for(let i=0;i<285;i++){
   const at=6+i*3.96,side=Math.sin(i*4.83)>0?1:-1
-  if(nearRocks(at)&&Math.abs(at-412)<12)continue
+  if(gaps.some(g=>Math.abs(at-g.z)<12))continue
   const x=target(at)[0]+side*(11.8+5*(1+Math.cos(i*7.52)))
   gardens.push([at,x,3+4*Math.abs(Math.sin(i*3.25)),[2,3,2,1,3,2,3][i%7]])
   if(i%3===1)gardens.push([at+3,x+side*3,2.6])
@@ -354,12 +411,23 @@ function resize(){
   c.canvas.height=portrait?1200:675
   c.canvas.width=portrait?Math.round(1200*main.clientWidth/main.clientHeight):1200
   safeTop=parseFloat(getComputedStyle($('#pad')).top)*c.canvas.height/main.clientHeight||0
-  if(mode==='title')$('p').innerHTML=portrait?'Drag the stick to follow the arrows. Dive through the rocks and tap your item to use a pearl crate power.':instructions
+  if(mode==='title')$('p').innerHTML=portrait?(arabic?'اغطس عبر أربع فتحات صخرية. تفادَ القرش أو اضغط Shield. العضة توقفك ثانيتين.':'Dive through four rock gaps. Dodge hunting sharks or tap Shield. A bite costs two seconds.'):instructions
 }
 addEventListener('resize',resize)
 resize()
+function marineAnimal(kind,u,w,flip,phase){
+  const rect=kind==='whale'?[0,132,628,376]:kind==='hunter'?[633,44,620,500]:[0,761,621,361]
+  const height=w*rect[3]/rect[2]
+  c.save();c.translate(u.x,u.y)
+  if(flip)c.scale(-1,1)
+  c.rotate(.055*Math.sin(phase))
+  c.drawImage(wildlife,...rect,-w*.5,-height*.5,w,height)
+  c.restore()
+}
 function draw(t){
   const width=c.canvas.width,height=c.canvas.height
+  const nav=$('#topbar')
+  if(nav)nav.style.display=mode==='race'?'none':''
   const p=player,z=p.z
   if(mode!=='race'){
     if(portrait){
@@ -374,12 +442,13 @@ function draw(t){
   }
   const [cx,cy]=center(z),[nx,ny]=center(z+16)
   const dx=(nx-cx)/16,dy=(ny-cy)/16
+  const deep=trench(z),look=p.pitch*(portrait?59:32)
   const focus=530-40*clamp(p.boost*3,0,1)
   const bank=dx*.084,follow=p.x*(portrait?.9:.78)+dx*(portrait?.65:2.4),tilt=dy*64
   // Keep the swimmer low in the frame, limiting vertical travel near the sand.
   function project(at,x=0,y=0){
     const d=at-z,[u,v]=center(at),s=focus/(d+10)
-    return {x:600+(u-cx-d*dx*(portrait?.67:.34)+x-follow)*s,y:177+((v-cy)*.42-d*dy*.18+y*.55+5.88-p.y*.43)*s,s}
+    return {x:600+(u-cx-d*dx*(portrait?.67:.34)+x-follow)*s,y:177-look+((v-cy)*.42-d*dy*.18+(y-deep)*.55+5.88-(p.y-deep)*.43)*s,s}
   }
   c.save()
   if(portrait){
@@ -387,7 +456,7 @@ function draw(t){
     c.translate(width/2,770);c.scale(zoom,zoom);c.translate(-600,-490)
   }
   c.translate(600,337);c.rotate(-bank);c.translate(-600,-337)
-  const distanceLine=project(z+145,0,bed).y
+  const distanceLine=project(z+145,0,bed+deep).y
   const horizon=distanceLine+12,top=portrait?-415:-60+tilt*.3
   c.fillStyle='#038ed0';c.fillRect(-80,-440,1360,1700)
   c.drawImage(lagoon,595,0,1075,249,-145-dx*55,top,1490,horizon-top)
@@ -398,13 +467,13 @@ function draw(t){
   let edge=distanceLine
   for(let d=145;d>-7;){
     const step=clamp((d+10)**2/4900,.022,4)
-    const bottom=project(z+d-step,0,bed).y
+    const bottom=project(z+d-step,0,floorAt(z+d-step)).y
     if(bottom>edge){
       const width=1360*(d+10-step*.5)/focus*7
       const mid=1792+wrap((cx+follow+dx*.34*d)*7)
       const y0=Math.round(edge),y1=Math.round(bottom)
       if(y1>y0)seabed.drawImage(floorMap,mid-width/2,wrap(-(z+d)*7),width,step*7,0,y0+80,1360,y1-y0)
-      const at=z+d-step*.5,u=project(at,target(at)[0],bed)
+      const at=z+d-step*.5,u=project(at,target(at)[0],floorAt(at))
       const srcY=((-at*30%2304)+2304)%2304
       const h=Math.max(.5,step*30),w=(25.6+1.4*Math.sin(at*.14))*u.s
 
@@ -425,14 +494,14 @@ function draw(t){
     c.fillStyle='#17485645';c.fill()
   }
   function arrow(at,boost){
-    const a=project(at,target(at)[0],bed)
+    const a=project(at,target(at)[0],floorAt(at))
     const turn=clamp((center(at+7)[0]-center(at-7)[0])/10,-1,1)
     const length=boost?3.2:5
     // A forked, luminous wake fans out toward the approaching camera.
     function point(x,d){
       const pos=at+d*length
       const bend=turn*(2.7*d+1.25*d*d)
-      const u=project(pos,target(pos)[0]+bend+x,bed-.18)
+      const u=project(pos,target(pos)[0]+bend+x,floorAt(pos)-.18)
       return [u.x,u.y]
     }
     const tail=point(0,-1),head=point(0,1)
@@ -477,12 +546,43 @@ function draw(t){
     c.fillStyle='#382473';c.font='bold 1.7px sans-serif';c.textAlign='center';c.fillText('?',0,.6)
     c.restore()
   }
+  if(deep>0){
+    c.fillStyle='rgba(0,38,96,'+deep*.075+')';c.fillRect(-80,-440,1360,1700)
+  }
   const far=z+125,queue=[]
+  // Wildlife crosses above the course. Sharks on the racing line are interactive.
+  for(const [i,at] of [61,136,247,308,390,482,610,734,867,961,1075].entries()){
+    if(at<z+3||at>far)continue
+    const whale=i%2===0,dir=i%3===0?-1:1
+    const phase=t*(whale?.68:1.6)+i*1.9
+    const x=dir*(16*Math.sin((clock-at/19)*.26+i))
+    const u=project(at,x,-24+3*Math.sin(phase))
+    queue.push([at,()=>{
+      c.save();c.globalAlpha*=.78*clamp((at-z-3)/22,0,1)
+      marineAnimal(whale?'whale':'shark',u,u.s*(whale?23:12),dir*Math.cos((clock-at/19)*.26+i)>0,phase)
+      c.restore()
+    }])
+  }
+  for(const h of hunters){
+    if(h.passTime>0){
+      const f=1-h.passTime/.48
+      const u=project(z+1,h.x+h.side*f*21,h.y-3*f)
+      queue.push([z,()=>marineAnimal('shark',u,430+f*200,h.side>0,t*8)])
+      continue
+    }
+    if(!h.active||h.spent)continue
+    const u=project(h.z,h.x,h.y)
+    queue.push([h.z,()=>{
+      shadow(project(h.z,h.x,floorAt(h.z)),6*u.s)
+      marineAnimal('hunter',u,8*u.s,false,t*6)
+      if(h.locked)text('!',u.x,u.y-3.4*u.s,32)
+    }])
+  }
   for(const o of objects){
     if(o.z>far)break
     if(o.z<z-5||o.used)continue
     const u=project(o.z,o.x,depth(o))
-    if(o.type==='crate')queue.push([o.z,()=>{shadow(project(o.z,o.x,bed),3*u.s);crate(u)}])
+    if(o.type==='crate')queue.push([o.z,()=>{shadow(project(o.z,o.x,floorAt(o.z)),3*u.s);crate(u)}])
     else if(o.type==='jelly')queue.push([o.z,()=>sprite(9,u.x,u.y,4.2*u.s,.1*Math.sin(t*3))])
     else{
       c.globalAlpha=clamp((62+z-o.z)/30,0,1)
@@ -500,7 +600,7 @@ function draw(t){
   }
   for(const [at,x,size,index=2] of gardens){
     if(at<z-3||at>far)continue
-    const u=project(at,x,bed),w=u.s*size
+    const u=project(at,x,floorAt(at)),w=u.s*size
     if(u.x<-w||u.x>1200+w)continue
     queue.push([at,()=>{
       shadow(u,w)
@@ -512,7 +612,7 @@ function draw(t){
   }
   for(const [at,x,size] of outcrops){
     if(at<z-4||at>far)continue
-    const u=project(at,x,bed),w=u.s*size
+    const u=project(at,x,floorAt(at)),w=u.s*size
     queue.push([at,()=>{
       shadow(u,w)
       garden(size<=12?1:0,u.x,u.y,w)
@@ -521,17 +621,20 @@ function draw(t){
   }
   for(const g of gaps){
     if(g.z<z||g.z>far)continue
-    const u=project(g.z,g.x,bed),s=u.s
+    const u=project(g.z,g.x,floorAt(g.z)),s=u.s
     queue.push([g.z,()=>{
       for(const side of [-1,1])shadow({x:u.x+side*11*s,y:u.y},13*s)
-      c.drawImage(pass,u.x-17.34*s,u.y-16*s,36*s,17.6*s)
+      if(g.drop){
+        const w=g.width*8.6*s
+        c.drawImage(wildlife,628,734,626,394,u.x-w*.465,u.y-11.7*s,w,11.95*s)
+      }else c.drawImage(pass,u.x-17.34*s,u.y-16*s,36*s,17.6*s)
     }])
   }
   for(const f of pack){
     if(f.z<z-4||f.z>far)continue
     const u=project(f.z,f.x,f.y)
     queue.push([f.z,()=>{
-      shadow(project(f.z,f.x,bed),3*u.s)
+      shadow(project(f.z,f.x,floorAt(f.z)),3*u.s)
       racer(f.id,u.x,u.y,3.1*u.s,t)
       if(f.ink)circle(u.x,u.y,2.3*u.s,'#261449dd')
       if(f.stun||f.vortex){
@@ -542,7 +645,7 @@ function draw(t){
       }
     }])
   }
-  shadow(project(z,p.x,bed),5*focus/10)
+  shadow(project(z,p.x,bed+deep),5*focus/10)
   for(const [at,paint] of queue.sort((a,b)=>b[0]-a[0])){
     c.globalAlpha=clamp((far-at)/90,0,1)
     paint()
@@ -558,7 +661,7 @@ function draw(t){
     }
   }
   const me=project(z,p.x,p.y)
-  me.y-=Math.max(0,p.y)*7
+  me.y+=look*1.55-Math.max(0,p.y-deep)*7
   if(p.shield){circle(me.x,me.y,147,'#9275ff5c');c.strokeStyle='#ebcdff';c.lineWidth=6;c.stroke()}
   const recoil=16*Math.sin(Math.PI*p.hit/.28)
   racer(0,me.x,me.y+recoil,p.shark?300:p.boost?254:284,t,clamp(p.vx*.017+dx*.115,-.25,.25),!!p.boost)
@@ -566,6 +669,7 @@ function draw(t){
   if(p.hit>0){
     c.strokeStyle='rgba(255,136,62,'+p.hit*2+')';c.lineWidth=20;c.strokeRect(0,0,1200,675)
   }
+  if(p.caught){c.fillStyle='rgba(168,25,42,'+(.12+.06*Math.sin(t*12))+')';c.fillRect(0,0,width,height)}
   if(p.slow){c.fillStyle='#ff117b33';c.fillRect(0,0,1200,675)}
   if(portrait){
     c.save();c.translate(0,safeTop);c.scale(width/600,width/600)
@@ -592,7 +696,9 @@ function draw(t){
   const label=p.item?p.item+(portrait?'':' · E'):p.shark?'Shark '+Math.ceil(p.shark):'Empty'
   if(use.textContent!==label)use.textContent=label
   const near=p.blocked||gaps.find(g=>g.z-body>=z&&g.z-z<55)
-  const tip=near?guidance(p,near):clock<until?notice:''
+  const hunting=hunters.find(h=>h.active&&!h.spent)
+  const warning=hunting?.locked?(arabic?'تفادَ القرش الآن!':'Dodge now!'):(arabic?'قرش يقترب!':'Shark approaching!')
+  const tip=p.caught?(arabic?'قرش! '+p.caught.toFixed(1)+' ث':'Shark! '+p.caught.toFixed(1)+' s'):hunting?warning:near?guidance(p,near):clock<until?notice:''
   $('#tip').hidden=!tip;$('#tip').textContent=tip
 }
 let previous=performance.now()
@@ -602,7 +708,7 @@ function loop(now){
   draw(now/1000);requestAnimationFrame(loop)
 }
 $('#go').disabled=true
-Promise.all([lagoon.decode(),gardenAtlas.decode(),paving.decode(),reef.decode(),fish.decode(),rear.decode(),rock.decode(),turnsAtlas.decode(),sand.decode(),pass.decode()]).then(()=>{
+Promise.all([vertical.decode(),wildlife.decode(),lagoon.decode(),gardenAtlas.decode(),paving.decode(),reef.decode(),fish.decode(),rear.decode(),rock.decode(),turnsAtlas.decode(),sand.decode(),pass.decode()]).then(()=>{
   prepare();prepareSand();reset();$('#go').disabled=false
   previous=performance.now()
   requestAnimationFrame(loop)
