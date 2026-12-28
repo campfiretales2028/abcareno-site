@@ -13,9 +13,15 @@ const vertical=new Image(),wildlife=new Image()
 vertical.src='/aqua-rush/pitch.png';wildlife.src='/aqua-rush/wildlife.png'
 // Open water between the boulders. Positive y points down.
 const body=1.78,bed=5.85
+const mountain=new Image()
+mountain.src='/aqua-rush/mountain.png'
 const gaps=[
+  {z:108,x:-4.5,drop:0,width:5.8,split:true},
+  {z:285,x:5,drop:0,width:5.2,split:true},
   {z:412,x:3,drop:0,width:4.95},
+  {z:492,x:-4,drop:0,width:4.8,split:true},
   {z:665,x:-4,drop:2.6,width:4.6},
+  {z:736,x:5,drop:0,width:4.55,split:true},
   {z:813,x:4,drop:4,width:4.3},
   {z:994,x:-4,drop:5.5,width:4}
 ]
@@ -25,7 +31,7 @@ function trench(at){
 }
 const floorAt=at=>bed+trench(at)
 const opening=g=>g.width-body
-const minimum=g=>1.93+g.drop
+const minimum=g=>g.split?-3.9:1.93+g.drop
 let hunters=[]
 const nearRocks=z=>gaps.some(g=>Math.abs(z-g.z)<35)
 function guidance(p,g){
@@ -38,7 +44,7 @@ reef.src='/aqua-rush/ocean.png';fish.src='/aqua-rush/fish.png';rear.src='/aqua-r
 const tau=2*Math.PI,clamp=(x,l,h)=>Math.max(l,Math.min(x,h)),mix=(a,b,t)=>a+(b-a)*t
 const finish=1120,keys=new Set(),stick={x:0,y:0,id:null}
 let mode='title',player,pack,clock=0,objects,notice='',until=0,rank=1,best=0
-try{best=Number(localStorage.getItem('aqua.reef.trench.best'))||0}catch{}
+try{best=Number(localStorage.getItem('aqua.ridge.best'))||0}catch{}
 // Course coordinates are lateral, depth below surface, and forward distance.
 // Cubic interpolation keeps the heading continuous at each 70 m marker.
 const route=[[0,0],[-37,2],[-91,3],[-95,-7],[-61,-15],[-40,2],[-5,12],
@@ -50,7 +56,11 @@ function center(z){
     const v=(d[k]-a[k])*.5,w=(e[k]-b[k])*.5
     return b[k]+t*(v+t*(3*(d[k]-b[k])-2*v-w+t*(2*(b[k]-d[k])+v+w)))
   }
-  return [axis(0),axis(1)]
+  return [axis(0),axis(1)+hill(z)]
+}
+// A long swell and shorter ridges give each valley a different profile.
+function hill(at){
+  return -14*Math.sin(at*tau/156-1.25)-4.8*Math.sin(at*tau/89-.65)
 }
 // Lateral apex offsets and preferred swimming depths.
 const line=[[0,0],[-5,0],[-4,0],[2,0],[5,0],[1,1],[3,3],[5,0],[-1,0],[-5,0],
@@ -61,7 +71,7 @@ function target(z){
   const gap=gaps.find(g=>Math.abs(g.z-z)<45)
   if(!gap)return [x,y]
   const weight=clamp((45-Math.abs(gap.z-z))/28,0,1)
-  return [mix(x,gap.x,weight),mix(y,3,weight)+trench(z)]
+  return [mix(x,gap.x,weight),mix(y,gap.split?0:3,weight)+trench(z)]
 }
 function course(){
   const list=[]
@@ -221,7 +231,7 @@ function step(dt){
     }
   }
   // Slide along the inside surfaces until the tail clears the back of the stack.
-  for(const g of gaps)if(p.z>g.z-body&&p.z<g.z+body+3){
+  for(const g of gaps)if(p.z>g.z-body&&p.z<g.z+body+(g.split?10:3)){
     p.x=clamp(p.x,g.x-opening(g),g.x+opening(g))
     p.y=clamp(p.y,minimum(g),floorAt(p.z)-body)
   }
@@ -256,7 +266,7 @@ function step(dt){
     f.x=mix(f.x,clamp((f.ink?0:x*.52)+4.7*Math.sin(clock*.6+f.id*2),-7,7),dt*1.8*spread)
     f.y=mix(f.y,clamp(y*.5+2.5*Math.cos(clock*.75+f.id*4),-3.9,3.9),dt*2*spread)
     for(const g of gaps){
-      const margin=Math.max(0,Math.abs(f.z-g.z)-6)*.27
+      const margin=Math.max(0,Math.abs(f.z-g.z)-(g.split?12:6))*.27
       f.y=Math.max(f.y,minimum(g)+.5-margin)
       f.x=clamp(f.x,g.x-opening(g)-margin,g.x+opening(g)+margin)
     }
@@ -264,7 +274,7 @@ function step(dt){
   rank=1+pack.filter(f=>f.z>p.z).length
   if(p.z>=finish){
     best=best?Math.min(best,clock):clock
-    try{localStorage.setItem('aqua.reef.trench.best',best)}catch{}
+    try{localStorage.setItem('aqua.ridge.best',best)}catch{}
     panel(false)
   }
 }
@@ -419,7 +429,7 @@ function resize(){
   c.canvas.height=portrait?1200:675
   c.canvas.width=portrait?Math.round(1200*main.clientWidth/main.clientHeight):1200
   safeTop=parseFloat(getComputedStyle($('#pad')).top)*c.canvas.height/main.clientHeight||0
-  if(mode==='title')$('p').innerHTML=portrait?(arabic?'اغطس عبر أربع فتحات صخرية. تفادَ القرش أو اضغط Shield. العضة توقفك ثانيتين.':'Dive through four rock gaps. Dodge hunting sharks or tap Shield. A bite costs two seconds.'):instructions
+  if(mode==='title')$('p').innerHTML=portrait?(arabic?'مرّ بين شقوق الجبال واغطس تحت الأقواس الصخرية. تفادَ القرش أو اضغط Shield. العضة توقفك ثانيتين.':'Steer through mountain cracks and dive under arches. Dodge hunting sharks or tap Shield. A bite costs two seconds.'):instructions
 }
 addEventListener('resize',resize)
 resize()
@@ -456,7 +466,7 @@ function draw(t){
   // Keep the swimmer low in the frame, limiting vertical travel near the sand.
   function project(at,x=0,y=0){
     const d=at-z,[u,v]=center(at),s=focus/(d+10)
-    return {x:600+(u-cx-d*dx*(portrait?.67:.34)+x-follow)*s,y:177-look+((v-cy)*.42-d*dy*.18+(y-deep)*.55+5.88-(p.y-deep)*.43)*s,s}
+    return {x:600+(u-cx-d*dx*(portrait?.67:.34)+x-follow)*s,y:177-look+((v-cy)*.63-d*dy*.14+(y-deep)*.55+5.88-(p.y-deep)*.43)*s,s}
   }
   c.save()
   if(portrait){
@@ -464,8 +474,8 @@ function draw(t){
     c.translate(width/2,770);c.scale(zoom,zoom);c.translate(-600,-490)
   }
   c.translate(600,337);c.rotate(-bank);c.translate(-600,-337)
-  const distanceLine=project(z+145,0,bed+deep).y
-  const horizon=distanceLine+12,top=portrait?-415:-60+tilt*.3
+  const distanceLine=project(z+145,0,floorAt(z+145)).y
+  const horizon=Math.max(100,distanceLine+12),top=portrait?-415:-90+tilt*.3
   c.fillStyle='#038ed0';c.fillRect(-80,-440,1360,1700)
   c.drawImage(lagoon,595,0,1075,249,-145-dx*55,top,1490,horizon-top)
   c.fillStyle='#008fc30c';c.fillRect(-80,-80,1360,840)
@@ -473,6 +483,13 @@ function draw(t){
   const wrap=n=>n-256*Math.floor(n/256)
   seabed.clearRect(0,0,1360,1220)
   let edge=distanceLine
+  // Sample near-to-far visibility for objects behind the crest.
+  const crest=new Float32Array(127)
+  crest[0]=1200
+  for(let d=1;d<crest.length;d++){
+    crest[d]=Math.min(crest[d-1],project(z+d,0,floorAt(z+d)).y)
+  }
+  const skyline=at=>crest[clamp(Math.floor(at-z)-1,0,126)]
   for(let d=145;d>-7;){
     const step=clamp((d+10)**2/4900,.022,4)
     const bottom=project(z+d-step,0,floorAt(z+d-step)).y
@@ -486,15 +503,24 @@ function draw(t){
       const h=Math.max(.5,step*30),w=(25.6+1.4*Math.sin(at*.14))*u.s
 
       if(y1>y0)seabed.drawImage(trail,0,clamp(srcY-h/2,0,2304-h),768,h,80+u.x-w/2,y0+80,w,y1-y0)
-      edge=bottom
+      if(y1>y0){
+        const haze=clamp((d-16)/117,0,1)
+        if(haze>0){
+          seabed.globalAlpha=haze
+          seabed.fillStyle='#128dc6'
+          seabed.fillRect(0,y0+80,1360,y1-y0)
+          seabed.globalAlpha=1
+        }
+      }
     }
+    // A nearer slope overwrites the valley behind it, even above the horizon.
+    edge=bottom
     if(edge>(portrait?1090:755))break
     d-=step
   }
   c.drawImage(ground,-80,-80)
-  const mist=c.createLinearGradient(0,distanceLine-84,0,distanceLine+416)
-  mist.addColorStop(0,'#008cbb00');mist.addColorStop(.16,'#128dc6')
-  mist.addColorStop(.19,'#128dc6');mist.addColorStop(.34,'#39afcb47')
+  const mist=c.createLinearGradient(0,distanceLine-64,0,distanceLine+325)
+  mist.addColorStop(0,'#008cbb00');mist.addColorStop(.16,'#128dc64d')
   mist.addColorStop(1,'#44aea905')
   c.fillStyle=mist;c.fillRect(-80,-80,1360,1220)
   function shadow(u,w){
@@ -503,6 +529,7 @@ function draw(t){
   }
   function arrow(at,boost){
     const a=project(at,target(at)[0],floorAt(at))
+    if(a.y>skyline(at)+1)return
     const turn=clamp((center(at+7)[0]-center(at-7)[0])/10,-1,1)
     const length=boost?3.2:5
     // A forked, luminous wake fans out toward the approaching camera.
@@ -599,7 +626,7 @@ function draw(t){
     }
   }
   c.globalAlpha=1
-  if(finish<far){
+  if(finish<far&&project(finish,0,bed).y<=skyline(finish)+1){
     const u=project(finish,0,bed)
     for(let i=-12;i<12;i++)for(let j=0;j<2;j++){
       c.fillStyle=(i+j)%2?'#034166':'white'
@@ -628,6 +655,27 @@ function draw(t){
     }])
   }
   for(const g of gaps){
+    if(g.split){
+      for(const offset of [0,9]){
+        const at=g.z+offset
+        if(at<z-3||at>far)continue
+        const u=project(at,g.x,floorAt(at))
+        queue.push([at,()=>{
+          for(const side of [-1,1]){
+            const high=(side===1)===(g.x>0)
+            const w=(high?31:25)*u.s,h=((high?38:26)-(offset?7:0))*u.s
+            const lip=u.x+side*(g.width+(offset?1:0))*u.s
+            shadow({x:lip+side*w*.46,y:u.y},w)
+            c.save();c.translate(lip,u.y);c.scale(-side,1)
+            c.drawImage(mountain,-w,-h*.97,w*1.04,h)
+            garden(high?1:3,-w*.19,0,w*.33)
+            garden(2,-w*.48,0,w*.28)
+            c.restore()
+          }
+        }])
+      }
+      continue
+    }
     if(g.z<z||g.z>far)continue
     const u=project(g.z,g.x,floorAt(g.z)),s=u.s
     queue.push([g.z,()=>{
@@ -656,7 +704,11 @@ function draw(t){
   shadow(project(z,p.x,bed+deep),5*focus/10)
   for(const [at,paint] of queue.sort((a,b)=>b[0]-a[0])){
     c.globalAlpha=clamp((far-at)/90,0,1)
+    c.save()
+    const lip=skyline(at)
+    c.beginPath();c.rect(-100,-500,1400,lip+504);c.clip()
     paint()
+    c.restore()
   }
   c.globalAlpha=1
   for(let i=0;i<42;i++){
@@ -716,7 +768,7 @@ function loop(now){
   draw(now/1000);requestAnimationFrame(loop)
 }
 $('#go').disabled=true
-Promise.all([vertical.decode(),wildlife.decode(),lagoon.decode(),gardenAtlas.decode(),paving.decode(),reef.decode(),fish.decode(),rear.decode(),rock.decode(),turnsAtlas.decode(),sand.decode(),pass.decode()]).then(()=>{
+Promise.all([mountain.decode(),vertical.decode(),wildlife.decode(),lagoon.decode(),gardenAtlas.decode(),paving.decode(),reef.decode(),fish.decode(),rear.decode(),rock.decode(),turnsAtlas.decode(),sand.decode(),pass.decode()]).then(()=>{
   prepare();prepareSand();reset();$('#go').disabled=false
   previous=performance.now()
   requestAnimationFrame(loop)
