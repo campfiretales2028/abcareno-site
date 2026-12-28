@@ -14,6 +14,21 @@ vertical.src='/aqua-rush/pitch.png';wildlife.src='/aqua-rush/wildlife.png'
 // Open water between the boulders. Positive y points down.
 const body=1.78,bed=5.85
 const mountain=new Image()
+const peaks=new Image()
+peaks.src='/aqua-rush/peaks.png'
+// Source bounds for spires, layered shelf, boulders and basalt columns.
+const silhouettes=[[7,4,513,591],[526,143,720,452],[0,621,596,607],[602,608,652,620]]
+// Left and right walls at the entrance and exit, in course units.
+const passes={
+  108:[[0,21,49],[1,36,19],[3,26,32],[2,19,15]],
+  285:[[2,25,24],[3,31,54],[1,39,18],[0,22,42]],
+  492:[[4,34,42],[0,18,32],[2,24,17],[3,31,53]],
+  736:[[3,30,58],[2,22,20],[0,18,38],[4,41,46]]
+}
+function drawPeak(shape,x,y,w,h){
+  if(shape===4)c.drawImage(mountain,x,y,w,h)
+  else c.drawImage(peaks,...silhouettes[shape],x,y,w,h)
+}
 mountain.src='/aqua-rush/mountain.png'
 const gaps=[
   {z:108,x:-4.5,drop:0,width:5.8,split:true},
@@ -58,9 +73,23 @@ function center(z){
   }
   return [axis(0),axis(1)+hill(z)]
 }
-// A long swell and shorter ridges give each valley a different profile.
+// Depth is positive downhill. Unequal spacing alternates short crests and long climbs.
+const relief=[
+  [0,14],[52,-21],[87,15],[130,-26],[181,23],[231,-15],[267,18],
+  [314,-36],[365,22],[423,-31],[455,6],[509,-33],[568,24],[601,-8],
+  [640,26],[685,-29],[713,4],[757,-37],[804,10],[847,-23],[902,30],
+  [948,-16],[992,19],[1050,-39],[1090,5],[1120,-12]
+]
+// Cache elevations because the seabed renderer samples hundreds of strips per frame.
+const heights=new Float32Array(finish*4+1)
+for(let i=1;i<relief.length;i++){
+  const [a,from]=relief[i-1],[b,to]=relief[i]
+  for(let j=a*4;j<=b*4;j++)
+    heights[j]=mix(from,to,.5-.5*Math.cos(Math.PI*(j/4-a)/(b-a)))
+}
 function hill(at){
-  return -14*Math.sin(at*tau/156-1.25)-4.8*Math.sin(at*tau/89-.65)
+  const i=clamp(at*4,0,heights.length-1),k=Math.floor(i)
+  return mix(heights[k],heights[Math.min(k+1,heights.length-1)],i-k)
 }
 // Lateral apex offsets and preferred swimming depths.
 const line=[[0,0],[-5,0],[-4,0],[2,0],[5,0],[1,1],[3,3],[5,0],[-1,0],[-5,0],
@@ -442,6 +471,13 @@ function marineAnimal(kind,u,w,flip,phase){
   c.drawImage(wildlife,...rect,-w*.5,-height*.5,w,height)
   c.restore()
 }
+const outerPeaks=[
+  [45,30,3,24,26],[79,-34,2,22,15],[167,38,0,21,39],[211,-31,1,28,14],
+  [256,40,4,32,28],[344,32,2,24,18],[383,-38,0,28,47],[462,34,3,24,26],
+  [542,-33,1,24,12],[589,39,0,26,36],[625,-32,2,18,15],[705,-41,4,30,35],
+  [784,35,1,29,19],[861,-32,3,26,40],[926,30,2,18,14],[961,-35,0,21,33],
+  [1025,38,3,32,38],[1078,-31,1,26,15],[1110,30,0,20,28]
+]
 function draw(t){
   const width=c.canvas.width,height=c.canvas.height
   const nav=$('#topbar')
@@ -460,13 +496,18 @@ function draw(t){
   }
   const [cx,cy]=center(z),[nx,ny]=center(z+16)
   const dx=(nx-cx)/16,dy=(ny-cy)/16
-  const deep=trench(z),look=p.pitch*(portrait?59:32)
+  const deep=trench(z),look=p.pitch*(portrait?59:32)+clamp(dy,-1,1)*(portrait?42:23)
   const focus=530-40*clamp(p.boost*3,0,1)
-  const bank=dx*.084,follow=p.x*(portrait?.9:.78)+dx*(portrait?.65:2.4),tilt=dy*64
+  const bank=dx*.084,follow=p.x*(portrait?.9:.78)+dx*(portrait?.65:2.4),tilt=dy*55
+  const aim=(center(z+28)[1]-cy)/28
   // Keep the swimmer low in the frame, limiting vertical travel near the sand.
   function project(at,x=0,y=0){
     const d=at-z,[u,v]=center(at),s=focus/(d+10)
-    return {x:600+(u-cx-d*dx*(portrait?.67:.34)+x-follow)*s,y:177-look+((v-cy)*.63-d*dy*.14+(y-deep)*.55+5.88-(p.y-deep)*.43)*s,s}
+    // Compress extreme viewing angles without moving the fish's pivot.
+    const rise=((v-cy)*.61-d*aim*.23)*s
+    const range=portrait?355:218
+    const slope=range*Math.tanh(rise/range)
+    return {x:600+(u-cx-d*dx*(portrait?.67:.34)+x-follow)*s,y:177-look+slope+((y-deep)*.55+5.88-(p.y-deep)*.43)*s,s}
   }
   c.save()
   if(portrait){
@@ -518,6 +559,14 @@ function draw(t){
     if(edge>(portrait?1090:755))break
     d-=step
   }
+  // Low sections of the route receive less light than the exposed crests.
+  const shade=clamp((hill(z+14)+18)/48,0,1)
+  if(shade>0){
+    seabed.globalCompositeOperation='source-atop'
+    seabed.fillStyle='rgba(0,42,87,'+shade*.33+')'
+    seabed.fillRect(0,0,1360,1220)
+    seabed.globalCompositeOperation='source-over'
+  }
   c.drawImage(ground,-80,-80)
   const mist=c.createLinearGradient(0,distanceLine-64,0,distanceLine+325)
   mist.addColorStop(0,'#008cbb00');mist.addColorStop(.16,'#128dc64d')
@@ -532,12 +581,15 @@ function draw(t){
     if(a.y>skyline(at)+1)return
     const turn=clamp((center(at+7)[0]-center(at-7)[0])/10,-1,1)
     const length=boost?3.2:5
+    // Project the marker on the local slope so the tip can't fold over a crest.
+    const rise=project(at-1,0,floorAt(at-1)).y-project(at+1,0,floorAt(at+1)).y
+    const reach=clamp(rise*length*.5,a.s*(boost?.8:1.25),a.s*3)
     // A forked, luminous wake fans out toward the approaching camera.
     function point(x,d){
       const pos=at+d*length
       const bend=turn*(2.7*d+1.25*d*d)
       const u=project(pos,target(pos)[0]+bend+x,floorAt(pos)-.18)
-      return [u.x,u.y]
+      return [u.x,a.y-.1*a.s-d*reach]
     }
     const tail=point(0,-1),head=point(0,1)
     const glow=c.createLinearGradient(...tail,...head)
@@ -585,6 +637,19 @@ function draw(t){
     c.fillStyle='rgba(0,38,96,'+deep*.075+')';c.fillRect(-80,-440,1360,1700)
   }
   const far=z+125,queue=[]
+  // Outlying peaks break up the skyline without closing off the swimming lane.
+  for(const [at,x,shape,w,h] of outerPeaks){
+    if(at<z-2||at>far)continue
+    const u=project(at,x,floorAt(at)),width=u.s*w,height=u.s*h
+    if(u.x+width/2<-80||u.x-width/2>1280)continue
+    queue.push([at,()=>{
+      shadow(u,width)
+      c.save();c.translate(u.x,u.y);c.scale(x<0?1:-1,1)
+      drawPeak(shape,-width*.5,-height*.97,width,height)
+      garden(2,width*.25,0,width*.32)
+      c.restore()
+    }])
+  }
   // Wildlife crosses above the course. Sharks on the racing line are interactive.
   for(const [i,at] of [61,136,247,308,390,482,610,734,867,961,1075].entries()){
     if(at<z+3||at>far)continue
@@ -662,13 +727,13 @@ function draw(t){
         const u=project(at,g.x,floorAt(at))
         queue.push([at,()=>{
           for(const side of [-1,1]){
-            const high=(side===1)===(g.x>0)
-            const w=(high?31:25)*u.s,h=((high?38:26)-(offset?7:0))*u.s
+            const [shape,span,height]=passes[g.z][(offset?2:0)+(side>0?1:0)]
+            const w=span*u.s,h=height*u.s
             const lip=u.x+side*(g.width+(offset?1:0))*u.s
             shadow({x:lip+side*w*.46,y:u.y},w)
             c.save();c.translate(lip,u.y);c.scale(-side,1)
-            c.drawImage(mountain,-w,-h*.97,w*1.04,h)
-            garden(high?1:3,-w*.19,0,w*.33)
+            drawPeak(shape,-w,-h*.97,w*1.04,h)
+            garden(height>30?1:3,-w*.19,0,w*.33)
             garden(2,-w*.48,0,w*.28)
             c.restore()
           }
@@ -721,7 +786,7 @@ function draw(t){
     }
   }
   const me=project(z,p.x,p.y)
-  me.y+=look*1.55-Math.max(0,p.y-deep)*7
+  me.y+=look+p.pitch*(portrait?32:18)-Math.max(0,p.y-deep)*7
   if(p.shield){circle(me.x,me.y,147,'#9275ff5c');c.strokeStyle='#ebcdff';c.lineWidth=6;c.stroke()}
   const recoil=16*Math.sin(Math.PI*p.hit/.28)
   racer(0,me.x,me.y+recoil,p.shark?300:p.boost?254:284,t,clamp(p.vx*.017+dx*.115,-.25,.25),!!p.boost)
@@ -768,7 +833,7 @@ function loop(now){
   draw(now/1000);requestAnimationFrame(loop)
 }
 $('#go').disabled=true
-Promise.all([mountain.decode(),vertical.decode(),wildlife.decode(),lagoon.decode(),gardenAtlas.decode(),paving.decode(),reef.decode(),fish.decode(),rear.decode(),rock.decode(),turnsAtlas.decode(),sand.decode(),pass.decode()]).then(()=>{
+Promise.all([peaks.decode(),mountain.decode(),vertical.decode(),wildlife.decode(),lagoon.decode(),gardenAtlas.decode(),paving.decode(),reef.decode(),fish.decode(),rear.decode(),rock.decode(),turnsAtlas.decode(),sand.decode(),pass.decode()]).then(()=>{
   prepare();prepareSand();reset();$('#go').disabled=false
   previous=performance.now()
   requestAnimationFrame(loop)
