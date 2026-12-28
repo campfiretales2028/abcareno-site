@@ -1,7 +1,8 @@
 import {Run,gear} from './engine.js'
 import {Saves} from './save.js'
-import {draw,resize} from './art.js'
-import {initAnalytics,track,getReferrerHost} from '../analytics.js'
+import {draw,resize,loadArt as refreshArt} from './art.js?v=boot1'
+// Optional telemetry must never prevent the menu from opening.
+let track=()=>{}
 
 const SURV_GAME_ID='survivor'
 let runTrackedExit=false
@@ -292,12 +293,17 @@ function frame(now){
   draw(run,now/1000,ar)
   requestAnimationFrame(frame)
 }
+export async function startGame(progress){
+await refreshArt(progress)
 refresh()
 saves.init().then(async ()=>{
   try{
+    const analytics=await import('../analytics.js')
     const cfg=await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).catch(()=>({}))
-    await initAnalytics(cfg,{db:saves.db,sdk:saves.sdk})
-    track('page_view',{path:location.pathname,ref:getReferrerHost(),gameId:SURV_GAME_ID,signedIn:!!saves.uid})
+    await analytics.initAnalytics(cfg,{db:saves.db,sdk:saves.sdk})
+    track=analytics.track
+    track('page_view',{path:location.pathname,ref:analytics.getReferrerHost(),gameId:SURV_GAME_ID,signedIn:!!saves.uid})
   }catch{}
 })
 requestAnimationFrame(frame)
+}

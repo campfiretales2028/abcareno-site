@@ -15,4 +15,38 @@
 </div>
 <main id="overlay" hidden><section id="panel"></section></main>
 <script type="application/json" id="firebase-config">{"apiKey": "AIzaSyCpbaQQ-noegw_vGrEjHJuvoGAGC2Di6bE", "projectId": "abcareno-studios-9b7e", "appId": "1:322002920944:web:e440ffe84d2bbca11e6935", "authDomain": "abcareno-studios-9b7e.firebaseapp.com"}</script>
-<script type="module" src="/survivor/game.js"></script></body></html>
+<div id="boot" role="status" style="position:fixed;inset:0;z-index:6;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;background:#071829df;color:white;font:600 18px system-ui;padding:24px">
+  <strong>Last Survivor</strong>
+  <progress max="5" aria-label="Loading game"></progress>
+  <span>Loading game…</span>
+  <button hidden>Try again</button>
+</div>
+<script type="module">
+const boot=document.getElementById('boot')
+const meter=boot.querySelector('progress'),message=boot.querySelector('span'),retry=boot.querySelector('button')
+const key='survivor-start-retry'
+retry.onclick=()=>location.reload()
+const timer=setTimeout(showError,30000)
+function showError(){
+  message.textContent='Game could not load. Check your connection and try again.'
+  retry.hidden=false
+}
+try{
+  const {startGame}=await import('/survivor/game.js?v=boot1')
+  meter.value=1
+  await startGame(n=>{meter.value=1+n})
+  boot.remove()
+  try{sessionStorage.removeItem(key)}catch{}
+}catch(error){
+  console.error('Last Survivor startup',error)
+  showError()
+  // A failed module import stays cached until the document is reloaded.
+  try{
+    if(navigator.onLine&&!sessionStorage.getItem(key)){
+      sessionStorage.setItem(key,'1')
+      message.textContent='Retrying…'
+      setTimeout(()=>location.reload(),1200)
+    }
+  }catch{}
+}finally{clearTimeout(timer)}
+</script></body></html>
