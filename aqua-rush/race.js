@@ -322,18 +322,25 @@ function swim(w,phase,bank,pitch){
   const row=beat*(pose===2?-1:1)>0?0:1
   const size=w*1.12
   c.save()
-  if(Math.abs(pitch)>.36){
-    const cell=vertical.width/2,down=pitch>0
-    c.rotate((down?-1:1)*.06*Math.sin(phase))
-    c.drawImage(vertical,beat>0?cell:0,down?cell:0,cell,cell,-size*.5,-size*.49+pitch*w*.05,size,size)
+  if(pitch<-.36){
+    const cell=vertical.width/2
+    c.rotate(.06*Math.sin(phase))
+    c.drawImage(vertical,beat>0?cell:0,0,cell,cell,-size*.5,-size*.49+pitch*w*.05,size,size)
     c.restore()
     return
   }
+  // Pitch toward the vanishing point without reversing the head and tail.
+  // The fins stay at the pivot as the body shortens in the rear projection.
+  const dive=Math.max(0,pitch)
+  const angle=dive*Math.PI/4
+  c.translate(0,w*.045*Math.sin(angle))
+  c.rotate(yaw*angle*.36)
+  c.scale(1,Math.cos(angle))
   c.scale(side,1)
   c.translate(0,-w*.16)
   c.rotate(-Math.abs(yaw)*.165+.084*Math.sin(phase-.7)*side)
   c.translate(0,w*.16)
-  c.drawImage(turnsAtlas,pose*512,row*512,512,512,-size*.5,-size*.49+pitch*w*.038,size,size)
+  c.drawImage(turnsAtlas,pose*512,row*512,512,512,-size*.5,-size*.49+Math.min(0,pitch)*w*.038,size,size)
   c.restore()
 }
 function racer(i,x,y,w,t,bank=0,fast=false){
@@ -344,10 +351,11 @@ function racer(i,x,y,w,t,bank=0,fast=false){
     const trail=c.createLinearGradient(0,0,0,w*1.3)
     trail.addColorStop(0,fast?'#ddffff':'#bcffffa8');trail.addColorStop(1,'#42ffff00')
     c.strokeStyle=trail;c.lineWidth=w*(fast?.07:.012)
-    c.beginPath();c.moveTo(dx,0);c.lineTo(dx*2,w*1.4);c.stroke()
+    const wake=i===0&&mode==='race'?Math.max(0,player.pitch):0
+    c.beginPath();c.moveTo(dx,0);c.lineTo(dx*(2+wake),w*(1.4-.38*wake));c.stroke()
   for(let j=0;j<10;j++){
       const n=(j*.113+t*1.3)%1
-      const bx=dx*(1+n)+Math.sin(n*21+i)*w*.05,by=(n*1.2+.22)*w,r=w*(.006+.012*(j%3))
+      const bx=dx*(1+n*(1+wake))+Math.sin(n*21+i)*w*.05,by=(n*(1.2-.38*wake)+.22)*w,r=w*(.006+.012*(j%3))
       circle(bx,by,r,'#8eeeff55');c.lineWidth=1;c.strokeStyle='#c6ffffbf';c.stroke()
       circle(bx-r*.32,by-r*.4,r*.26,'white')
     }
