@@ -249,7 +249,7 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json?v=bc57df353b14a4cd5794',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=ads20261229',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || sync || localStorage.getItem('studio-account') || record.data.done.length)){
    const sdk=await timeout(import('./firebase.bundle.js?v=guest1'))
    const app=sdk,a=sdk,f=sdk
