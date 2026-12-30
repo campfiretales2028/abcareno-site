@@ -1,5 +1,6 @@
 import {initAnalytics, track, getReferrerHost} from '../analytics.js'
 import {syncGuestScore, recordGameStart} from '../account.js?v=guest20261230'
+import {bumpGameStat} from '../game-stats.js?v=rank20261231'
 
 const GAME_ID = 'aqua-rush'
 let started = false
@@ -24,6 +25,7 @@ window.aquaStats = {
     exitSent = false
     track('game_start', {gameId: GAME_ID})
     recordGameStart(cachedCfg)
+    bumpGameStat(GAME_ID, {starts: 1}, cachedCfg)
   },
   signal(stage,seconds,level){
     track('checkpoint',{gameId:GAME_ID,stage,sessionSec:seconds,level})
@@ -36,7 +38,10 @@ window.aquaStats = {
     exitSent = true
     const s = Math.max(0, Math.round(sec || 0))
     const won = rank === 1
-    if (won) track('level_complete', {gameId: GAME_ID, level: 'reef_run', sessionSec: s, doneCount: 1})
+    if (won) {
+      track('level_complete', {gameId: GAME_ID, level: 'reef_run', sessionSec: s, doneCount: 1})
+      bumpGameStat(GAME_ID, {completions: 1}, cachedCfg)
+    }
     track('game_exit', {
       gameId: GAME_ID,
       level: 'place_' + (rank || 8),stage:'finished',

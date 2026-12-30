@@ -123,6 +123,45 @@ async function fetchData() {
 
   statusEl.textContent = `Loaded ${rawData.events.length} events · ${rawData.feedback.length} feedback · ${rawData.saves.length} cloud saves (Updated ${new Date().toLocaleTimeString()})`
   render()
+  reconcileGameStats(rawData.events, rawData.feedback)
+}
+
+async function reconcileGameStats(events, feedback) {
+  try {
+    const ids = ['abqareno', 'survivor', 'aqua-rush']
+    const agg = Object.fromEntries(ids.map(id => [id, {starts: 0, completions: 0, ratingSum: 0, ratingCount: 0}]))
+    for (const e of events) {
+      if (e.env !== 'prod' || !agg[e.gameId]) continue
+      if (e.type === 'game_start') agg[e.gameId].starts++
+      else if (e.type === 'level_complete') agg[e.gameId].completions++
+    }
+    for (const f of feedback) {
+      if (f.env !== 'prod' || !agg[f.gameId]) continue
+      const r = Math.max(1, Math.min(5, Math.round(Number(f.rating) || 0)))
+      if (r >= 1 && r <= 5) {
+        agg[f.gameId].ratingSum += r
+        agg[f.gameId].ratingCount++
+      }
+    }
+    for (const id of ids) {
+      const ref = sdk.doc(db, 'game_stats', id)
+      const snap = await sdk.getDoc(ref)
+      const cur = snap.exists() ? snap.data() : {likes: 0, starts: 0, completions: 0, ratingSum: 0, ratingCount: 0}
+      const next = {
+        likes: Number(cur.likes) || 0,
+        starts: Math.max(Number(cur.starts) || 0, agg[id].starts),
+        completions: Math.max(Number(cur.completions) || 0, agg[id].completions),
+        ratingSum: (Number(cur.ratingCount) || 0) >= agg[id].ratingCount ? (Number(cur.ratingSum) || 0) : agg[id].ratingSum,
+        ratingCount: Math.max(Number(cur.ratingCount) || 0, agg[id].ratingCount),
+        updatedAt: sdk.serverTimestamp()
+      }
+      if (!snap.exists() || next.starts !== cur.starts || next.completions !== cur.completions || next.ratingCount !== cur.ratingCount) {
+        if (next.starts > 0 || next.completions > 0 || next.ratingCount > 0 || next.likes > 0) {
+          await sdk.setDoc(ref, next)
+        }
+      }
+    }
+  } catch {}
 }
 
 function renderTrendChart(series) {

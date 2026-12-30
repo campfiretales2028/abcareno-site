@@ -3,6 +3,7 @@ import {ids} from './save.js?v=bc57df353b14a4cd5794'
 import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=bc57df353b14a4cd5794'
 import {openFeedbackModal} from './feedback.js?v=bc57df353b14a4cd5794'
 import {syncAndCheckAwards} from './awards.js?v=bc57df353b14a4cd5794'
+import {bumpGameStat} from './game-stats.js?v=rank20261231'
 const GAME_ID='abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
 const back=document.querySelector('#back'), rateBtn=document.querySelector('#rate')
@@ -156,6 +157,7 @@ onSaveWrite((prev,next)=>{
   if(!prevDone.has(lvl)){
    completedNew++
    track('level_complete',{gameId:GAME_ID,level:lvl,doneCount:next.done.length,sessionSec:sessionSec()})
+   bumpGameStat(GAME_ID,{completions:1},null,getSession())
    syncAndCheckAwards(getSession(),lang)
    if(prevDone.size===0)setTimeout(()=>showQuickRate(next.done.length,lvl),1200)
   }
@@ -275,6 +277,7 @@ async function play(){
   const p=currentProgress()
   track('game_start',{gameId:GAME_ID,level:p.lastLevel,loadMs:Math.round(startedAt-loadStart),doneCount:p.doneCount,signedIn:getSession().signedIn})
   recordGameStart()
+  bumpGameStat(GAME_ID,{starts:1},null,getSession())
 
 }
 play().catch(async error=>{

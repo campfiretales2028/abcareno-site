@@ -4,6 +4,7 @@ import {draw,resize,loadArt} from './art.js?v=boot1'
 // Optional telemetry must never prevent the menu from opening.
 let track=()=>{},survCfg=null
 let recordStart=(cfg,opts)=>import('../account.js?v=guest20261230').then(m=>m.recordGameStart(cfg,opts)).catch(()=>{})
+let bumpStat=(id,delta,cfg)=>import('../game-stats.js?v=rank20261231').then(m=>m.bumpGameStat(id,delta,cfg)).catch(()=>{})
 
 const SURV_GAME_ID='survivor'
 let runTrackedExit=false
@@ -175,7 +176,7 @@ function panel(mode){
       runTrackedExit=true
       const sec=Math.max(0,Math.round(run.time||0))
       const lvl='wave_'+(run.wave||1)
-      if(win)track('level_complete',{gameId:SURV_GAME_ID,level:lvl,sessionSec:sec,doneCount:run.wave||1})
+      if(win){track('level_complete',{gameId:SURV_GAME_ID,level:lvl,sessionSec:sec,doneCount:run.wave||1});bumpStat(SURV_GAME_ID,{completions:1},survCfg)}
       track('game_exit',{gameId:SURV_GAME_ID,level:lvl,stage:win?'won':stopped?'exit':'failed',sessionSec:sec,doneCount:run.wave||1,completedNew:win?1:0})
     }
     head=win?t('Scarab defeated!','هزمت الجعران!'):t('Run over','انتهت الجولة')
@@ -207,6 +208,7 @@ $('panel').onclick=async e=>{
     runTrackedExit=false
     track('game_start',{gameId:SURV_GAME_ID,signedIn:!!saves.uid})
     recordStart(survCfg,{signedIn:!!saves.uid})
+    bumpStat(SURV_GAME_ID,{starts:1},survCfg)
     for(let i=0;i<8;i++){
       const e=run.spawnEnemy(),angle=i*Math.PI/4
       e.x=run.w*(.5+.43*Math.cos(angle))

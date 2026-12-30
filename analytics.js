@@ -200,6 +200,7 @@ export async function submitFeedback({
     }
     await sdkRef.addDoc(sdkRef.collection(dbRef, 'feedback'), docData)
     markRated(gameId)
+    import('./game-stats.js?v=rank20261231').then(m => m.bumpGameStat(docData.gameId, {ratingSum: cleanRating, ratingCount: 1})).catch(() => {})
     return true
   } catch {
     return false
