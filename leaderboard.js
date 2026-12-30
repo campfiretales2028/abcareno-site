@@ -1,4 +1,4 @@
-import {t,guestRankingId,syncGuestScore} from './account.js?v=3090b02e14711fb1b9af'
+import {t,guestRankingId,guestRankingInfo,syncGuestScore} from './account.js?v=guest20261230'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -23,7 +23,7 @@ export async function renderLeaderboard(container, config, session) {
       db = sdk.getFirestore(app)
     }
 
-    if(!session?.signedIn)await Promise.race([syncGuestScore(),new Promise(r=>setTimeout(r,3500))])
+    if(!session?.signedIn)await Promise.race([syncGuestScore(config),new Promise(r=>setTimeout(r,3500))])
     const q = sdk.query(
       sdk.collection(db, 'leaderboard'),
       sdk.orderBy('totalScore', 'desc'),
@@ -35,7 +35,7 @@ export async function renderLeaderboard(container, config, session) {
       .filter(r => (r.totalScore || 0) > 0)
 
     if (!rows.length) {
-      listEl.innerHTML = `<div class="lb-empty">${t('Complete a level to claim first place!', 'أكمل مرحلة لتتصدر القائمة!')}</div>`
+      listEl.innerHTML = `<div class="lb-empty">${t('Start any game to earn +1 pt and claim first place!', 'ابدأ أي لعبة لتكسب نقطة وتتصدر القائمة!')}</div>`
     } else {
       const me = session?.uid||guestRankingId()
       listEl.innerHTML = rows.map((r, i) => {
@@ -44,7 +44,12 @@ export async function renderLeaderboard(container, config, session) {
         const initial = esc((name || '?').trim().charAt(0).toUpperCase())
         const isMe = me && r.uid === me
         const abqDone = r.games?.abqareno?.done ?? 0
-        const meta = t(`${abqDone}/6 levels`, `${abqDone}/6 مراحل`)
+        const starts = r.starts ?? 0
+        const meta = abqDone > 0 && starts > 0
+          ? t(`${abqDone}/6 levels · ${starts} ${starts === 1 ? 'start' : 'starts'}`, `${abqDone}/6 مراحل · ${starts} ${starts === 1 ? 'لعبة' : 'لعبات'}`)
+          : abqDone > 0
+            ? t(`${abqDone}/6 levels`, `${abqDone}/6 مراحل`)
+            : t(`${starts} ${starts === 1 ? 'game started' : 'games started'}`, `${starts === 1 ? 'بدأ لعبة واحدة' : `بدأ ${starts} ألعاب`}`)
         return `
           <div class="lb-row${isMe ? ' is-me' : ''}${i < 3 ? ' top-' + (i + 1) : ''}">
             <div class="lb-rank">${rank}</div>
@@ -60,9 +65,15 @@ export async function renderLeaderboard(container, config, session) {
     }
 
     if (footEl) {
-      footEl.textContent = session?.signedIn
-        ? t('Complete Abcareno levels to update your score.', 'أكمل مراحل عبقرينو لتحديث نقاطك.')
-        : t('Guests rank anonymously. Sign in to keep progress across devices.', 'يظهر الضيوف بأسماء مستعارة. سجّل الدخول لحفظ تقدمك عبر الأجهزة.')
+      if (session?.signedIn) {
+        footEl.textContent = t('Start games (+1 pt) and complete Abcareno levels to climb the board.', 'ابدأ اللعب (+1 نقطة) وأكمل مراحل عبقرينو لتتقدم في لوحة الأبطال.')
+      } else {
+        const g = guestRankingInfo()
+        const tag = g.uid ? `${t('Guest', 'ضيف')} #${g.uid.slice(-5)}` : t('Guest', 'ضيف')
+        footEl.textContent = g.score > 0
+          ? t(`You are ${tag} (${g.score} pts). Sign in to keep progress across devices.`, `أنت ${tag} (${g.score} نقطة). سجّل الدخول لحفظ تقدمك عبر الأجهزة.`)
+          : t(`You are ${tag} (0 pts). Start any game to earn +1 pt and appear on the leaderboard!`, `أنت ${tag} (0 نقطة). ابدأ أي لعبة لتكسب نقطة وتظهر في لوحة الأبطال!`)
+      }
     }
   } catch {
     listEl.innerHTML = `<div class="lb-empty">${t('Could not load leaderboard right now.', 'تعذّر تحميل لوحة الأبطال حاليًا.')}</div>`

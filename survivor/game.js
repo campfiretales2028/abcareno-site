@@ -2,7 +2,8 @@ import {Run,gear} from './engine.js'
 import {Saves} from './save.js'
 import {draw,resize,loadArt} from './art.js?v=boot1'
 // Optional telemetry must never prevent the menu from opening.
-let track=()=>{}
+let track=()=>{},survCfg=null
+let recordStart=(cfg,opts)=>import('../account.js?v=guest20261230').then(m=>m.recordGameStart(cfg,opts)).catch(()=>{})
 
 const SURV_GAME_ID='survivor'
 let runTrackedExit=false
@@ -205,6 +206,7 @@ $('panel').onclick=async e=>{
     run=new Run(...bounds,weapon,sound);sound('dash')
     runTrackedExit=false
     track('game_start',{gameId:SURV_GAME_ID,signedIn:!!saves.uid})
+    recordStart(survCfg,{signedIn:!!saves.uid})
     for(let i=0;i<8;i++){
       const e=run.spawnEnemy(),angle=i*Math.PI/4
       e.x=run.w*(.5+.43*Math.cos(angle))
@@ -299,10 +301,13 @@ export async function startGame(progress){
   refresh()
   saves.init().then(async ()=>{
     try{
-      const analytics=await import('../analytics.js')
+      const [analytics,acc]=await Promise.all([import('../analytics.js'),import('../account.js?v=guest20261230')])
       const cfg=await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).catch(()=>({}))
+      survCfg=cfg
       await analytics.initAnalytics(cfg,{db:saves.db,sdk:saves.sdk})
       track=analytics.track
+      recordStart=acc.recordGameStart
+      if(!saves.uid)acc.syncGuestScore(cfg)
       track('page_view',{path:location.pathname,ref:analytics.getReferrerHost(),gameId:SURV_GAME_ID,signedIn:!!saves.uid})
     }catch{}
   })

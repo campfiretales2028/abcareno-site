@@ -1,13 +1,17 @@
 import {initAnalytics, track, getReferrerHost} from '../analytics.js'
+import {syncGuestScore, recordGameStart} from '../account.js?v=guest20261230'
 
 const GAME_ID = 'aqua-rush'
 let started = false
 let exitSent = false
+let cachedCfg = null
 
 async function boot() {
   try {
     const cfg = await fetch('/config.json', {signal: AbortSignal.timeout(4000)}).then(r => r.json()).catch(() => ({}))
+    cachedCfg = cfg
     await initAnalytics(cfg)
+    syncGuestScore(cfg)
     track('page_view', {path: location.pathname, ref: getReferrerHost(), gameId: GAME_ID})
   } catch {}
 }
@@ -19,6 +23,7 @@ window.aquaStats = {
     started = true
     exitSent = false
     track('game_start', {gameId: GAME_ID})
+    recordGameStart(cachedCfg)
   },
   signal(stage,seconds,level){
     track('checkpoint',{gameId:GAME_ID,stage,sessionSec:seconds,level})

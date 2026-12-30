@@ -72,42 +72,113 @@ async function isCurrentUserAdmin(){
  return adminCheckResult
 }
 // A separate Auth instance never turns a local player into a signed-in cloud user.
-let guestApp,guestSync=Promise.resolve()
+let guestApp,guestSdk,guestCfg,guestSync=Promise.resolve()
 const lastGuest='studio:guest-ranking'
-export function guestRankingId(){
- try{return JSON.parse(localStorage.getItem(lastGuest))?.uid}catch{return null}
-}
-export function syncGuestScore(){
- guestSync=guestSync.then(async()=>{
-  if(!auth||!F||!record)return
-  const previous=JSON.parse(localStorage.getItem(lastGuest)||'null')
-  const local=read(guest)?.data
-  const done=local?.done.length||0
-  if(!done)return
-  const merged=owner()&&local.done.every(id=>record.data.done.includes(id))
-  if(merged&&!previous?.uid)return
-  if(!merged&&(auth.currentUser||key!==guest||previous?.done===done))return
-  guestApp??=F.initializeApp(auth.app.options,'guest-ranking')
-  const anonymous=F.getAuth(guestApp)
-  await anonymous.authStateReady()
-  if(merged&&!anonymous.currentUser)return
-  const user=anonymous.currentUser||(await F.signInAnonymously(anonymous)).user
-  if(!user.isAnonymous)return
-  const entry=F.doc(F.getFirestore(guestApp),'leaderboard',user.uid)
-  if(merged){
-   if(previous.uid!==user.uid)return
-   await F.deleteDoc(entry)
-   localStorage.setItem(lastGuest,JSON.stringify({done}))
-  }else{
-   if(auth.currentUser)return
-   const score=calcAbqarenoScore(local)
-   await F.setDoc(entry,{name:'Guest',totalScore:score,gamesCount:1,
-    games:{abqareno:{score,done}},updatedAt:F.serverTimestamp()})
-   localStorage.setItem(lastGuest,JSON.stringify({uid:user.uid,done}))
+const userStartsPrefix='studio:user-starts:'
+function readGuestRank(){
+ try{
+  const r=JSON.parse(localStorage.getItem(lastGuest)||'null')
+  if(r&&typeof r==='object')return {
+   uid:typeof r.uid==='string'?r.uid:null,
+   starts:Number.isInteger(r.starts)&&r.starts>=0?Math.min(r.starts,5000):0,
+   done:Number.isInteger(r.done)&&r.done>=0?r.done:0,
+   syncedStarts:Number.isInteger(r.syncedStarts)?r.syncedStarts:-1,
+   syncedDone:Number.isInteger(r.syncedDone)?r.syncedDone:-1
   }
- }).catch(()=>console.warn('Guest ranking pending'))
+ }catch{}
+ return {uid:null,starts:0,done:0,syncedStarts:-1,syncedDone:-1}
+}
+function writeGuestRank(v){
+ try{localStorage.setItem(lastGuest,JSON.stringify(v))}catch{}
+}
+export function guestRankingId(){
+ return readGuestRank().uid
+}
+export function guestRankingInfo(){
+ const r=readGuestRank()
+ const local=read(guest)?.data
+ const done=local?.done?.length||0
+ const score=Math.min(10000,calcAbqarenoScore(local)+r.starts)
+ return {uid:r.uid,starts:r.starts,done,score}
+}
+async function getGuestRuntime(cfg){
+ if(F&&auth?.app?.options){guestSdk=F;guestCfg=auth.app.options}
+ if(!guestCfg){
+  const loaded=cfg?.firebase||(cfg?.apiKey?cfg:null)||(await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())).firebase
+  if(!loaded)return null
+  guestCfg=loaded
+ }
+ if(!guestSdk)guestSdk=F||await import('./firebase.bundle.js?v=guest1')
+ guestApp??=guestSdk.initializeApp(guestCfg,'guest-ranking')
+ const anonymous=guestSdk.getAuth(guestApp)
+ await anonymous.authStateReady()
+ return {sdk:guestSdk,anonymous,db:guestSdk.getFirestore(guestApp)}
+}
+export function syncGuestScore(cfg){
+ guestSync=guestSync.then(async()=>{
+  const rt=await getGuestRuntime(cfg)
+  if(!rt)return
+  const {sdk,anonymous,db:gdb}=rt
+  const prev=readGuestRank()
+  const local=read(guest)?.data
+  const done=local?.done?.length||0
+  const merged=owner()&&(!done||local.done.every(id=>record.data.done.includes(id)))
+  if(merged&&!prev.uid)return
+  if(!merged&&(auth?.currentUser||key!==guest))return
+  if(merged&&!anonymous.currentUser)return
+  const user=anonymous.currentUser||(await sdk.signInAnonymously(anonymous)).user
+  if(!user.isAnonymous)return
+  const entry=sdk.doc(gdb,'leaderboard',user.uid)
+  if(merged){
+   if(prev.uid!==user.uid)return
+   await sdk.deleteDoc(entry)
+   writeGuestRank({uid:null,starts:0,done,syncedStarts:-1,syncedDone:done})
+   return
+  }
+  if(auth?.currentUser)return
+  let starts=prev.starts
+  if(prev.uid!==user.uid||prev.syncedStarts<0){
+   try{
+    const snap=await sdk.getDoc(entry)
+    if(snap.exists()){
+     const remoteStarts=Number.isInteger(snap.data()?.starts)?snap.data().starts:0
+     if(remoteStarts>starts)starts=Math.min(5000,remoteStarts)
+    }
+   }catch{}
+  }
+  if(prev.uid===user.uid&&prev.syncedStarts===starts&&prev.syncedDone===done)return
+  writeGuestRank({uid:user.uid,starts,done,syncedStarts:prev.syncedStarts,syncedDone:prev.syncedDone})
+  const score=calcAbqarenoScore(local)
+  const totalScore=Math.min(10000,score+starts)
+  const gamesCount=(done>0||starts>0)?1:0
+  await sdk.setDoc(entry,{
+   name:'Guest',
+   totalScore,
+   starts,
+   gamesCount,
+   games:{abqareno:{score,done}},
+   updatedAt:sdk.serverTimestamp()
+  })
+  writeGuestRank({uid:user.uid,starts,done,syncedStarts:starts,syncedDone:done})
+ }).catch(e=>console.warn('Guest ranking pending',e?.code||e?.message||''))
  return guestSync
 }
+export function recordGameStart(cfg,opts={}){
+ if(opts.signedIn||auth?.currentUser){
+  if(owner()&&record?.data){
+   const k=userStartsPrefix+auth.currentUser.uid
+   const cur=Math.max(0,parseInt(localStorage.getItem(k)||'0',10)||0)
+   try{localStorage.setItem(k,String(Math.min(5000,cur+1)))}catch{}
+   syncLeaderboard(record.data)
+  }
+  return Promise.resolve()
+ }
+ const prev=readGuestRank()
+ const nextStarts=Math.min(5000,prev.starts+1)
+ writeGuestRank({...prev,starts:nextStarts})
+ return syncGuestScore(cfg)
+}
+let userStartsLoaded=null,userStartsRemote=0
 async function syncLeaderboard(data){
  if(!owner()||!db||!F?.setDoc)return
  try{
@@ -116,14 +187,28 @@ async function syncLeaderboard(data){
    try{await F.deleteDoc(F.doc(db,'leaderboard',user.uid))}catch{}
    return
   }
+  const k=userStartsPrefix+user.uid
+  if(userStartsLoaded!==user.uid){
+   userStartsLoaded=user.uid
+   try{
+    const snap=await F.getDoc(F.doc(db,'leaderboard',user.uid))
+    userStartsRemote=Number.isInteger(snap.data()?.starts)?snap.data().starts:0
+   }catch{userStartsRemote=0}
+  }
+  const guestStarts=readGuestRank().starts
+  const localStarts=Math.max(0,parseInt(localStorage.getItem(k)||'0',10)||0)
+  const starts=Math.min(5000,Math.max(localStarts,userStartsRemote)+(!localStarts&&guestStarts?guestStarts:0))
+  if(starts>localStarts){try{localStorage.setItem(k,String(starts))}catch{}}
   const rawName=(user.displayName||user.email?.split('@')[0]||'Player').trim()
   const name=rawName.slice(0,30)||'Player'
   const done=data?.done?.length||0
   const score=calcAbqarenoScore(data)
+  const totalScore=Math.min(10000,score+starts)
   await F.setDoc(F.doc(db,'leaderboard',user.uid),{
    name,
-   totalScore:score,
-   gamesCount:done>0?1:0,
+   totalScore,
+   starts,
+   gamesCount:(done>0||starts>0)?1:0,
    games:{abqareno:{score,done}},
    updatedAt:F.serverTimestamp()
   })
@@ -181,7 +266,8 @@ async function enter(user,includeGuest){
  persist()
  if(record.dirty)push()
  else{
-  if(next.done.length>0)syncLeaderboard(next)
+  if(next.done.length>0||readGuestRank().starts>0)syncLeaderboard(next)
+  else if(readGuestRank().uid)syncGuestScore()
   if(sync)status(t('Synced','تمت المزامنة'))
  }
 }
@@ -279,8 +365,8 @@ export async function connect(indicator){
   }
  }
  addEventListener('online',push)
- addEventListener('online',syncGuestScore)
- if(sync&&key===guest)syncGuestScore()
+ addEventListener('online',()=>syncGuestScore(config))
+ if(!auth?.currentUser&&key===guest&&config.firebase)syncGuestScore(config)
  return config
 }
 

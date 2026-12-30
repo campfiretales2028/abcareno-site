@@ -1,4 +1,4 @@
-import {connect,getSession,onSaveWrite,t,lang} from './account.js?v=3090b02e14711fb1b9af'
+import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=guest20261230'
 import {ids} from './save.js?v=bc57df353b14a4cd5794'
 import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=bc57df353b14a4cd5794'
 import {openFeedbackModal} from './feedback.js?v=bc57df353b14a4cd5794'
@@ -274,6 +274,7 @@ async function play(){
   startedAt=performance.now()
   const p=currentProgress()
   track('game_start',{gameId:GAME_ID,level:p.lastLevel,loadMs:Math.round(startedAt-loadStart),doneCount:p.doneCount,signedIn:getSession().signedIn})
+  recordGameStart()
 
 }
 play().catch(async error=>{

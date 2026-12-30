@@ -1,4 +1,4 @@
-import {t} from './account.js?v=3090b02e14711fb1b9af'
+import {t} from './account.js?v=guest20261230'
 import {submitFeedback} from './analytics.js?v=bc57df353b14a4cd5794'
 
 const RATINGS = [
