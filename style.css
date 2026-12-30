@@ -42,7 +42,7 @@ nav,.actions,.more,.primary{font-weight:700;font-size:16px}
 @keyframes glint{to{opacity:.05;transform:scale(.35)}}
 .motion.paused *{animation-play-state:paused}
 .feature{background:radial-gradient(ellipse at 25% 50%,#163767,transparent 65%),linear-gradient(110deg,#071530,#0e244b);border-bottom:3px solid #d1a257}
-.spotlight{display:grid;grid-template-columns:51% 1fr;grid-template-areas:'cover info' 'cover buttons' 'cover guest';align-content:center;column-gap:5%;padding-block:clamp(32px,3.6vw,64px)}
+.spotlight{display:grid;grid-template-columns:51% 1fr;grid-template-areas:'cover info' 'cover buttons' 'cover guest';align-content:center;column-gap:5%;padding-block:clamp(32px,3.6vw,56px) clamp(20px,2.4vw,34px)}
 .cover{grid-area:cover;align-self:center;position:relative;overflow:hidden;border:2px solid #e3bc78;border-radius:22px;box-shadow:0 12px 28px #0005}
 .cover-play{position:absolute;inset:0;margin:auto;width:68px;height:68px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(#ffe498,#ffbf43);color:#162342;box-shadow:0 6px 22px #0008,0 0 0 6px #ffd27744;transition:transform .25s}
 .cover-play .icon{width:28px;height:28px;margin-inline-start:3px}
@@ -61,8 +61,26 @@ h1:lang(ar),h2:lang(ar),h3:lang(ar),:lang(ar) .eyebrow,:lang(ar) .card small{fon
 .primary:hover,dialog button:hover,.card:hover{transform:translateY(-3px)}
 .primary:active{transform:translateY(2px)}
 .guest{grid-area:guest;align-self:start;margin-top:16px;color:#c1d0eb}
+.tester-wrap{padding-bottom:clamp(26px,3.2vw,46px)}
+.tester-bar{display:flex;align-items:center;justify-content:space-between;gap:18px 24px;flex-wrap:wrap;padding:18px 22px;border-radius:18px;background:#071530b8;border:1px solid #e3bc7866;box-shadow:0 8px 22px #0004}
+.tester-copy{flex:1 1 300px;min-width:0}
+.tester-eyebrow{display:inline-flex;align-items:center;gap:6px;color:#7de2d5;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;font-weight:700;margin-bottom:4px}
+:lang(ar) .tester-eyebrow{font-family:Cairo;letter-spacing:0}
+.tester-copy h2{font-size:clamp(19px,1.9vw,24px);line-height:1.3;color:#fff2cd;margin:0 0 4px}
+.tester-copy p{margin:0;font-size:14.5px;line-height:1.5;color:#c9daf6}
+.tester-steps{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tester-step{display:inline-flex;align-items:center;gap:9px;padding:10px 18px;border-radius:99px;font-weight:700;font-size:15px;line-height:1.2;transition:transform .2s,background .2s,border-color .2s,color .2s}
+.tester-step b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;flex:none}
+.tester-step .icon{width:15px;height:15px;opacity:.85}
+.tester-step.step-1{background:#102a56;border:1.5px solid #7de2d588;color:#fff7df}
+.tester-step.step-1 b{background:#7de2d5;color:#071530}
+.tester-step.step-1:hover{background:#163870;border-color:#7de2d5;transform:translateY(-2px)}
+.tester-step.step-2{background:#ffd2771f;border:1.5px solid var(--gold);color:#fff2cd}
+.tester-step.step-2 b{background:var(--gold);color:#162342}
+.tester-step.step-2:hover{background:var(--gold);color:#162342;transform:translateY(-2px)}
+.tester-step.step-2:hover b{background:#162342;color:var(--gold)}
 .more:hover,.copy a:not(.primary){text-decoration:underline;text-underline-offset:4px}
-:dir(rtl) .arrow{transform:scaleX(-1)}
+:dir(rtl) .arrow,:dir(rtl) .ext{transform:scaleX(-1)}
 .paper,.copy{padding-block:clamp(36px,4vw,72px)}
 .leaderboard{padding-block:clamp(28px,3.5vw,56px)}
 .lb-card{background:#fffcf4;border-radius:20px;border:1px solid #decaab;box-shadow:0 8px 24px #51311214;overflow:hidden}
@@ -173,7 +191,12 @@ nav.open{display:flex;position:absolute;top:100%;inset-inline:0;background:#0715
 #signin.signed-in span{max-width:80px;font-size:13px}
 #menu{padding:4px}
 .sky{height:26vw}
-.spotlight{grid-template-columns:1fr;grid-template-areas:'cover' 'info' 'buttons' 'guest';padding-block:14px 22px}
+.spotlight{grid-template-columns:1fr;grid-template-areas:'cover' 'info' 'buttons' 'guest';padding-block:14px 16px}
+.tester-wrap{padding-bottom:20px}
+.tester-bar{padding:15px 16px;gap:14px}
+.tester-steps{width:100%;flex-direction:column}
+.tester-step{width:100%;justify-content:flex-start}
+.tester-step .icon{margin-inline-start:auto}
 .cover{border-radius:16px}
 .info{margin-top:10px}
 .info h1{font-size:34px}
