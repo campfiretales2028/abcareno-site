@@ -18,6 +18,20 @@ const q=s=>document.querySelector(s)
 q('#menu').onclick=()=>q('#menu').setAttribute('aria-expanded',q('nav').classList.toggle('open'))
 const link=q('[data-language]')
 if(link)link.onclick=()=>{try{localStorage.setItem('language',link.dataset.language)}catch{}}
+for(const shelf of document.querySelectorAll('.yt-games')){
+ const chips=[...shelf.querySelectorAll('.yt-chip')]
+ const cards=[...shelf.querySelectorAll('.yt-card')]
+ for(const chip of chips){
+  chip.onclick=()=>{
+   const f=chip.dataset.filter||'all'
+   for(const c of chips){const on=c===chip;c.classList.toggle('active',on);c.setAttribute('aria-pressed',String(on))}
+   for(const card of cards){
+    const cats=(card.dataset.cats||'').split(' ')
+    card.hidden=f!=='all'&&!cats.includes(f)
+   }
+  }
+ }
+}
 const sky=q('.motion')
 if(sky){
  for(let n=0;n<42;n++){
