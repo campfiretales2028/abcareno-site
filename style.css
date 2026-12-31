@@ -323,3 +323,8 @@ body.play .stage{min-width:0}
  body.play #loading{gap:6px}
  body.play #loading strong{font-size:21px}
 }
+
+.share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0;font-weight:700}
+.share-btn{padding:8px 14px;border-radius:999px;color:#fff;text-decoration:none}
+.share-btn.wa{background:#25d366}.share-btn.fb{background:#1877f2}.share-btn.x{background:#111}
+.crosslink{font-weight:700}
