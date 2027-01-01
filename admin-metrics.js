@@ -1,4 +1,4 @@
-import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=17fbd54b17d066c3121d'
+import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=53eee534763f9e97924b'
 
 export const GAMES = [
   {id: 'abqareno', name: 'Abcareno'},
@@ -195,8 +195,17 @@ export function computeMetrics({
   nowMs = Date.now()
 } = {}) {
   const dayMs = 86400000
-  const startMs = rangeDays > 0 ? nowMs - rangeDays * dayMs : 0
-  const prevStartMs = rangeDays > 0 ? startMs - rangeDays * dayMs : 0
+  let startMs = 0
+  let prevStartMs = 0
+  if (rangeDays === 1) {
+    const todayStart = new Date(nowMs)
+    todayStart.setHours(0, 0, 0, 0)
+    startMs = todayStart.getTime()
+    prevStartMs = startMs - dayMs
+  } else if (rangeDays > 0) {
+    startMs = nowMs - rangeDays * dayMs
+    prevStartMs = startMs - rangeDays * dayMs
+  }
 
   const envMatch = item => includeDev || item.env !== 'dev'
   const gameMatch = item => gameId === 'all' || inferGameId(item) === gameId
