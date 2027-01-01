@@ -79,7 +79,7 @@ export function initAnalytics(config, existing = {}) {
         return true
       }
       if (!config?.firebase) return false
-      const sdk = await import('./firebase.bundle.js?v=53eee534763f9e97924b')
+      const sdk = await import('./firebase.bundle.js?v=b7b04d220178c2bc825b')
       const app = sdk.initializeApp(config.firebase, 'studio-analytics')
       dbRef = sdk.getFirestore(app)
       sdkRef = sdk
@@ -200,7 +200,7 @@ export async function submitFeedback({
     }
     await sdkRef.addDoc(sdkRef.collection(dbRef, 'feedback'), docData)
     markRated(gameId)
-    import('./game-stats.js?v=53eee534763f9e97924b').then(m => m.bumpGameStat(docData.gameId, {ratingSum: cleanRating, ratingCount: 1})).catch(() => {})
+    import('./game-stats.js?v=b7b04d220178c2bc825b').then(m => m.bumpGameStat(docData.gameId, {ratingSum: cleanRating, ratingCount: 1})).catch(() => {})
     return true
   } catch {
     return false

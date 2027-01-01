@@ -1,8 +1,8 @@
-import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=53eee534763f9e97924b'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=53eee534763f9e97924b'
-import {openFeedbackModal} from './feedback.js?v=53eee534763f9e97924b'
-import {syncAndCheckAwards} from './awards.js?v=53eee534763f9e97924b'
-import {bumpGameStat} from './game-stats.js?v=53eee534763f9e97924b'
+import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=b7b04d220178c2bc825b'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=b7b04d220178c2bc825b'
+import {openFeedbackModal} from './feedback.js?v=b7b04d220178c2bc825b'
+import {syncAndCheckAwards} from './awards.js?v=b7b04d220178c2bc825b'
+import {bumpGameStat} from './game-stats.js?v=b7b04d220178c2bc825b'
 const player=document.querySelector('.player'),expand=document.querySelector('#expand')
 const GAME_ID=player?.dataset?.gameId||'abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')

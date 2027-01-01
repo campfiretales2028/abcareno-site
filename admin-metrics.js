@@ -1,10 +1,11 @@
-import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=53eee534763f9e97924b'
+import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=b7b04d220178c2bc825b'
 
 export const GAMES = [
   {id: 'abqareno', name: 'Abcareno'},
   {id: 'survivor', name: 'Last Survivor – Curse of the Pharaohs'},
   {id: 'aqua-rush', name: 'Aqua Rush'},
-  {id: 'aqua-rush-3d', name: 'Aqua Rush 3D'}
+  {id: 'aqua-rush-3d', name: 'Aqua Rush 3D'},
+  {id: 'al-gar-al-gheles', name: 'Algar Alghels'}
 ]
 
 export const LEVEL_META = [
@@ -176,6 +177,7 @@ export function generateInsights(m) {
 function inferGameId(item) {
   if (item?.gameId) return item.gameId
   const p = String(item?.path || '').toLowerCase()
+  if (p.includes('/al-gar-al-gheles')) return 'al-gar-al-gheles'
   if (p.includes('/aqua-rush-3d')) return 'aqua-rush-3d'
   if (p.includes('/aqua-rush')) return 'aqua-rush'
   if (p.includes('/last-survivor')) return 'survivor'

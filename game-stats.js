@@ -1,4 +1,4 @@
-export const GAME_IDS = ['abqareno', 'survivor', 'aqua-rush', 'aqua-rush-3d']
+export const GAME_IDS = ['abqareno', 'survivor', 'aqua-rush', 'aqua-rush-3d', 'al-gar-al-gheles']
 const LIKED_KEY = 'studio:liked-games'
 
 export function computePopularityScore(s = {}) {
@@ -71,7 +71,7 @@ async function loadFirebaseConfig(cfg) {
   if (cfg?.firebase) return cfg.firebase
   if (cfg?.apiKey) return cfg
   if (cachedCfg) return cachedCfg
-  const res = await fetch('/config.json?v=53eee534763f9e97924b', {signal: AbortSignal.timeout(4000)})
+  const res = await fetch('/config.json?v=b7b04d220178c2bc825b', {signal: AbortSignal.timeout(4000)})
   const json = await res.json()
   cachedCfg = json?.firebase || null
   return cachedCfg
@@ -80,7 +80,7 @@ async function loadFirebaseConfig(cfg) {
 async function getSdk(session) {
   if (session?.sdk) return session.sdk
   if (cachedSdk) return cachedSdk
-  cachedSdk = await import('./firebase.bundle.js?v=53eee534763f9e97924b')
+  cachedSdk = await import('./firebase.bundle.js?v=b7b04d220178c2bc825b')
   return cachedSdk
 }
 
