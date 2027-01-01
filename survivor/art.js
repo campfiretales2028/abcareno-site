@@ -1,29 +1,11 @@
 import {muzzle} from './engine.js'
 const canvas=document.querySelector('canvas'),c=canvas.getContext('2d')
-const stance=new Image(),atlas=new Image(),arena=new Image(),frames=new Image()
-async function loadImage(image,name){
-  const url='/survivor/'+name+'.png'
-  for(let attempt=0;attempt<3;attempt++){
-    image.src=attempt?url+'?retry='+attempt:url
-    try{await image.decode();return}
-    catch(error){
-      if(attempt===2)throw error
-      await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)))
-    }
-  }
-}
-export async function loadArt(progress){
-  const images=[[arena,'arena'],[atlas,'actors'],[frames,'frames'],[stance,'stance']]
-  let loaded=0
-  await Promise.all(images.map(async ([image,name])=>{
-    try{await loadImage(image,name)}
-    catch(error){
-      // Only the enemy atlas is indispensable. Heroes have an atlas fallback.
-      if(image===atlas)throw error
-    }
-    progress(++loaded,images.length)
-  }))
-}
+const stance=new Image()
+stance.src='/survivor/stance.png'
+const atlas=new Image(),arena=new Image()
+const frames=new Image()
+frames.src='/survivor/frames.png'
+atlas.src='/survivor/actors.png';arena.src='/survivor/arena.png'
 const sprites=[[0,95,628,460],[742,115,452,394],[0,670,640,570],[650,665,609,580]]
 const tau=Math.PI*2
 let w,h
@@ -158,7 +140,7 @@ export function draw(run,t,ar){
   if(arena.naturalWidth){
     const width=Math.max(w,h*1.48)
     c.drawImage(arena,(w-width)/2,0,width,h)
-  }else{c.fillStyle='#183845';c.fillRect(0,0,w,h)}
+  }
   if(!run){
     const tall=w<h,side=ar&&!tall?-1:1
     const x=w*(tall?.32:ar?.42:.58),y=h*(tall?.34:.62),s=Math.min(w,h)*(tall?.33:.36)

@@ -1,13 +1,6 @@
 import {Run,gear} from './engine.js'
 import {Saves} from './save.js'
-import {draw,resize,loadArt} from './art.js?v=boot1'
-// Optional telemetry must never prevent the menu from opening.
-let track=()=>{},survCfg=null
-let recordStart=(cfg,opts)=>import('../account.js?v=guest20261230').then(m=>m.recordGameStart(cfg,opts)).catch(()=>{})
-let bumpStat=(id,delta,cfg)=>import('../game-stats.js?v=rank20261231').then(m=>m.bumpGameStat(id,delta,cfg)).catch(()=>{})
-
-const SURV_GAME_ID='survivor'
-let runTrackedExit=false
+import {draw,resize} from './art.js'
 
 const $=id=>document.getElementById(id)
 const ar=document.documentElement.lang==='ar',t=(en,arabic)=>ar?arabic:en
@@ -141,7 +134,6 @@ const back=button('menu',t('Back','رجوع'))
 const start=()=>button('start',t('Play now','العب الآن'),'primary')
 const shop=t('Armory','الأسلحة')
 function panel(mode){
-  const stopped=screen==='paused'&&mode==='dead'
   screen=mode
   const live=mode==='play',menu=mode==='menu'
   document.body.className=live?'play':menu?'':'modal'
@@ -172,13 +164,6 @@ function panel(mode){
   }else{
     const win=mode==='victory',reward=run.bank()
     saves.save({gain:reward})
-    if(!runTrackedExit){
-      runTrackedExit=true
-      const sec=Math.max(0,Math.round(run.time||0))
-      const lvl='wave_'+(run.wave||1)
-      if(win){track('level_complete',{gameId:SURV_GAME_ID,level:lvl,sessionSec:sec,doneCount:run.wave||1});bumpStat(SURV_GAME_ID,{completions:1},survCfg)}
-      track('game_exit',{gameId:SURV_GAME_ID,level:lvl,stage:win?'won':stopped?'exit':'failed',sessionSec:sec,doneCount:run.wave||1,completedNew:win?1:0})
-    }
     head=win?t('Scarab defeated!','هزمت الجعران!'):t('Run over','انتهت الجولة')
     desc=coin+'+'+reward.coins+'　'+t('Score ','النتيجة ')+run.score+'　'+t('Kills ','الأعداء ')+run.kills
     if(win)desc+='<br>'+t('Rewards secured. Continue with full health.','المكافآت لك. تابع بصحة كاملة.')
@@ -202,20 +187,15 @@ $('panel').onclick=async e=>{
   }
   if(screen==='choice'){run.upgrade(k);panel(run.phase);return}
   if(k==='start'){
-    if(run&&screen==='dead')track('checkpoint',{gameId:SURV_GAME_ID,stage:'retry',level:'wave_'+(run.wave||1)})
     if(!saves.profile[weapon])weapon='storm'
     run=new Run(...bounds,weapon,sound);sound('dash')
-    runTrackedExit=false
-    track('game_start',{gameId:SURV_GAME_ID,signedIn:!!saves.uid})
-    recordStart(survCfg,{signedIn:!!saves.uid})
-    bumpStat(SURV_GAME_ID,{starts:1},survCfg)
     for(let i=0;i<8;i++){
       const e=run.spawnEnemy(),angle=i*Math.PI/4
       e.x=run.w*(.5+.43*Math.cos(angle))
       e.y=run.h*(.52+.37*Math.sin(angle))
     }
     panel('play')
-  }else if(k==='endless'){runTrackedExit=false;run.continue();panel('play')}
+  }else if(k==='endless'){run.continue();panel('play')}
   else if(k==='resume'){run.phase='play';panel('play')}
   else if(k==='finish'){run.phase='dead';panel('dead')}
   else panel(k)
@@ -228,9 +208,6 @@ $('pause').onclick=pause
 addEventListener('blur',()=>{if(screen==='play')pause()})
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&screen==='play')pause()
-  if(run&&!runTrackedExit&&screen!=='menu'){
-    track('checkpoint',{gameId:SURV_GAME_ID,stage:document.hidden?'background':'resumed',level:'wave_'+(run.wave||1),sessionSec:Math.round(run.time||0)})
-  }
   if(!document.hidden)saves.sync()
 })
 addEventListener('resize',()=>{bounds=resize();run?.resize(...bounds);reset()})
@@ -298,20 +275,4 @@ function frame(now){
   draw(run,now/1000,ar)
   requestAnimationFrame(frame)
 }
-export async function startGame(progress){
-  await loadArt(progress)
-  refresh()
-  saves.init().then(async ()=>{
-    try{
-      const [analytics,acc]=await Promise.all([import('../analytics.js'),import('../account.js?v=guest20261230')])
-      const cfg=await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json()).catch(()=>({}))
-      survCfg=cfg
-      await analytics.initAnalytics(cfg,{db:saves.db,sdk:saves.sdk})
-      track=analytics.track
-      recordStart=acc.recordGameStart
-      if(!saves.uid)acc.syncGuestScore(cfg)
-      track('page_view',{path:location.pathname,ref:analytics.getReferrerHost(),gameId:SURV_GAME_ID,signedIn:!!saves.uid})
-    }catch{}
-  })
-  requestAnimationFrame(frame)
-}
+refresh();saves.init();requestAnimationFrame(frame)

@@ -1,9 +1,10 @@
-import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=bc57df353b14a4cd5794'
+import {AWARD_DEFS, SKILL_DEFS, evaluateProfile} from './awards-engine.js?v=2d20602d67bc36ee23de'
 
 export const GAMES = [
   {id: 'abqareno', name: 'Abcareno'},
   {id: 'survivor', name: 'Last Survivor – Curse of the Pharaohs'},
-  {id: 'aqua-rush', name: 'Aqua Rush'}
+  {id: 'aqua-rush', name: 'Aqua Rush'},
+  {id: 'aqua-rush-3d', name: 'Aqua Rush 3D'}
 ]
 
 export const LEVEL_META = [
@@ -172,43 +173,14 @@ export function generateInsights(m) {
   return insights
 }
 
-// Keep explicit exits, interrupted sessions and direct feedback separate.
-export function playSignals(events,feedback,now){
-  const rows=new Map(),last=new Map()
-  function row(game,level){
-    const key=game+':'+level
-    if(!rows.has(key)){
-      const title=GAMES.find(g=>g.id===game)?.name.split(' – ')[0]||game
-      const label=LEVEL_META.find(l=>l.id===level)?.label||level.replaceAll('_',' ')
-      rows.set(key,{game,level,label:title+' · '+label,exits:0,away:0,failed:0,retries:0,hints:0,
-        collisions:0,recovered:0,caught:0,low:0,difficult:0,confusing:0,bugs:0,durations:[],sessions:new Set()})
-    }
-    return rows.get(key)
-  }
-  for(const e of [...events].sort((a,b)=>a.tsMs-b.tsMs)){
-    if(!e.gameId||!e.sid||!['game_start','checkpoint','game_exit','level_complete'].includes(e.type))continue
-    const session=e.gameId+':'+e.sid
-    last.set(session,e)
-    if(!e.stage||!e.level)continue
-    const r=row(e.gameId,e.level)
-    r.sessions.add(session)
-    const field={exit:'exits',failed:'failed',retry:'retries',hint:'hints',collision:'collisions',recovered:'recovered',caught:'caught'}[e.stage]
-    if(typeof field==='string')r[field]++
-    if(e.stage==='exit'&&Number.isFinite(e.sessionSec))r.durations.push(e.sessionSec)
-  }
-  for(const e of last.values()){
-    if(e.stage==='background'&&e.level&&now-e.tsMs>=300000)row(e.gameId,e.level).away++
-  }
-  for(const f of feedback){
-    if(!f.gameId)continue
-    const r=row(f.gameId,f.lastLevel||'unspecified')
-    if(f.rating>=1&&f.rating<=2)r.low++
-    if(f.tags.includes('too_hard'))r.difficult++
-    if(f.tags.includes('confusing'))r.confusing++
-    if(f.tags.includes('lag_bug'))r.bugs++
-  }
-  return [...rows.values()].map(({sessions,durations,...r})=>({...r,sessions:sessions.size,
-    medianSec:durations.length?Math.round(percentile(durations,50)):null}))
+function inferGameId(item) {
+  if (item?.gameId) return item.gameId
+  const p = String(item?.path || '').toLowerCase()
+  if (p.includes('/aqua-rush-3d')) return 'aqua-rush-3d'
+  if (p.includes('/aqua-rush')) return 'aqua-rush'
+  if (p.includes('/last-survivor')) return 'survivor'
+  if (p.includes('/abcareno') || p.includes('/abqareno')) return 'abqareno'
+  return null
 }
 
 export function computeMetrics({
@@ -216,6 +188,7 @@ export function computeMetrics({
   feedback = [],
   saves = [],
   profiles = [],
+  gameStats = [],
   rangeDays = 30,
   gameId = 'all',
   includeDev = false,
@@ -226,7 +199,7 @@ export function computeMetrics({
   const prevStartMs = rangeDays > 0 ? startMs - rangeDays * dayMs : 0
 
   const envMatch = item => includeDev || item.env !== 'dev'
-  const gameMatch = item => gameId === 'all' || !item.gameId || item.gameId === gameId
+  const gameMatch = item => gameId === 'all' || inferGameId(item) === gameId
 
   const normEvents = events.map(normalizeEvent).filter(e => envMatch(e) && gameMatch(e))
   const normFeedback = feedback.map(normalizeFeedback).filter(f => envMatch(f) && (gameId === 'all' || f.gameId === gameId))
@@ -290,9 +263,9 @@ export function computeMetrics({
     } else if (e.type === 'level_complete') {
       if (e.level && levelEventVisitors[e.level] && e.vid) levelEventVisitors[e.level].add(e.vid)
     } else if (e.type === 'checkpoint') {
-      if (!e.stage && e.level && Object.hasOwn(checkpointCounts,e.level)) checkpointCounts[e.level]++
+      if (e.level && checkpointCounts[e.level] !== undefined) checkpointCounts[e.level]++
     } else if (e.type === 'game_exit') {
-      if (e.stage!=='background' && typeof e.sessionSec === 'number' && e.sessionSec > 0) sessionSecs.push(e.sessionSec)
+      if (typeof e.sessionSec === 'number' && e.sessionSec > 0) sessionSecs.push(e.sessionSec)
     }
   }
 
@@ -481,6 +454,53 @@ export function computeMetrics({
     })).sort((a, b) => b.count - a.count)
   }
 
+  // Per-game statistics breakdown (combining all-time Firestore game_stats + period events/feedback)
+  const gsMap = new Map()
+  for (const gs of (Array.isArray(gameStats) ? gameStats : [])) {
+    if (gs?.id) gsMap.set(gs.id, gs)
+  }
+  const activeGamesList = gameId === 'all' ? GAMES : GAMES.filter(g => g.id === gameId)
+  const gamesBreakdown = activeGamesList.map(g => {
+    const gs = gsMap.get(g.id) || {}
+    const gEvents = events.map(normalizeEvent).filter(e => envMatch(e) && e.tsMs >= startMs && e.tsMs <= nowMs && inferGameId(e) === g.id)
+    const gFeedback = feedback.map(normalizeFeedback).filter(f => envMatch(f) && f.tsMs >= startMs && f.tsMs <= nowMs && f.gameId === g.id)
+    const gVisitors = new Set()
+    const gLoads = []
+    const gSessions = []
+    let gStarts = 0
+    let gErrors = 0
+    for (const e of gEvents) {
+      if (e.vid) gVisitors.add(e.vid)
+      if (e.type === 'game_start') {
+        gStarts++
+        if (typeof e.loadMs === 'number' && e.loadMs > 0) gLoads.push(e.loadMs)
+      } else if (e.type === 'game_error') {
+        gErrors++
+      } else if (e.type === 'game_exit' && typeof e.sessionSec === 'number' && e.sessionSec > 0) {
+        gSessions.push(e.sessionSec)
+      }
+    }
+    const ratingSum = Number(gs.ratingSum) || 0
+    const ratingCount = Number(gs.ratingCount) || 0
+    return {
+      id: g.id,
+      name: g.name,
+      likes: Number(gs.likes) || 0,
+      totalStarts: Number(gs.starts) || 0,
+      completions: Number(gs.completions) || 0,
+      ratingSum,
+      ratingCount,
+      allTimeAvgRating: ratingCount > 0 ? ratingSum / ratingCount : null,
+      periodStarts: gStarts,
+      periodVisitors: gVisitors.size,
+      periodErrors: gErrors,
+      avgLoadMs: avg(gLoads),
+      avgSessionSec: avg(gSessions),
+      periodFeedbackCount: gFeedback.length,
+      periodAvgRating: gFeedback.length ? avg(gFeedback.map(f => f.rating)) : null
+    }
+  })
+
   const result = {
     kpis: {
       uniqueVisitors,
@@ -516,7 +536,6 @@ export function computeMetrics({
     },
     funnel,
     checkpointHotspots,
-    signals:playSignals(currEvents,currFeedback,nowMs),
     sessionBuckets,
     cloudProgressDist,
     satisfaction: {
@@ -534,7 +553,8 @@ export function computeMetrics({
     },
     recentErrors: recentErrors.slice(0, 30),
     filteredFeedback: currFeedback,
-    learning
+    learning,
+    gamesBreakdown
   }
 
   result.insights = generateInsights(result)

@@ -1,10 +1,10 @@
-import {computeMetrics, GAMES, TAG_META} from './admin-metrics.js?v=trench1'
+import {computeMetrics, GAMES, TAG_META} from './admin-metrics.js?v=2d20602d67bc36ee23de'
 
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 
 let sdk, auth, db
-let rawData = {events: [], feedback: [], saves: [], profiles: []}
+let rawData = {events: [], feedback: [], saves: [], profiles: [], gameStats: []}
 let lastMetrics = null
 let state = {
   rangeDays: 30,
@@ -102,11 +102,12 @@ async function fetchData() {
   const qProfiles = sdk.query(sdk.collection(db, 'profiles'), sdk.limit(2000))
   const settingsRef = sdk.doc(db, 'settings', 'player')
 
-  const [evSnap, fbSnap, svSnap, prSnap, setSnap] = await Promise.all([
+  const [evSnap, fbSnap, svSnap, prSnap, gsSnap, setSnap] = await Promise.all([
     sdk.getDocs(qEvents),
     sdk.getDocs(qFeedback),
     sdk.getDocs(qSaves),
     sdk.getDocs(qProfiles).catch(() => ({docs: []})),
+    sdk.getDocs(sdk.collection(db, 'game_stats')).catch(() => ({docs: []})),
     sdk.getDoc(settingsRef).catch(() => null)
   ])
 
@@ -118,50 +119,12 @@ async function fetchData() {
     events: evSnap.docs.map(d => ({id: d.id, ...d.data()})),
     feedback: fbSnap.docs.map(d => ({id: d.id, ...d.data()})),
     saves: svSnap.docs.map(d => ({id: d.id, ...d.data()})),
-    profiles: (prSnap?.docs || []).map(d => ({id: d.id, ...d.data()}))
+    profiles: (prSnap?.docs || []).map(d => ({id: d.id, ...d.data()})),
+    gameStats: (gsSnap?.docs || []).map(d => ({id: d.id, ...d.data()}))
   }
 
-  statusEl.textContent = `Loaded ${rawData.events.length} events · ${rawData.feedback.length} feedback · ${rawData.saves.length} cloud saves (Updated ${new Date().toLocaleTimeString()})`
+  statusEl.textContent = `Loaded ${rawData.events.length} events · ${rawData.feedback.length} feedback · ${rawData.saves.length} cloud saves · ${rawData.gameStats.length} game stats (Updated ${new Date().toLocaleTimeString()})`
   render()
-  reconcileGameStats(rawData.events, rawData.feedback)
-}
-
-async function reconcileGameStats(events, feedback) {
-  try {
-    const ids = ['abqareno', 'survivor', 'aqua-rush']
-    const agg = Object.fromEntries(ids.map(id => [id, {starts: 0, completions: 0, ratingSum: 0, ratingCount: 0}]))
-    for (const e of events) {
-      if (e.env !== 'prod' || !agg[e.gameId]) continue
-      if (e.type === 'game_start') agg[e.gameId].starts++
-      else if (e.type === 'level_complete') agg[e.gameId].completions++
-    }
-    for (const f of feedback) {
-      if (f.env !== 'prod' || !agg[f.gameId]) continue
-      const r = Math.max(1, Math.min(5, Math.round(Number(f.rating) || 0)))
-      if (r >= 1 && r <= 5) {
-        agg[f.gameId].ratingSum += r
-        agg[f.gameId].ratingCount++
-      }
-    }
-    for (const id of ids) {
-      const ref = sdk.doc(db, 'game_stats', id)
-      const snap = await sdk.getDoc(ref)
-      const cur = snap.exists() ? snap.data() : {likes: 0, starts: 0, completions: 0, ratingSum: 0, ratingCount: 0}
-      const next = {
-        likes: Number(cur.likes) || 0,
-        starts: Math.max(Number(cur.starts) || 0, agg[id].starts),
-        completions: Math.max(Number(cur.completions) || 0, agg[id].completions),
-        ratingSum: (Number(cur.ratingCount) || 0) >= agg[id].ratingCount ? (Number(cur.ratingSum) || 0) : agg[id].ratingSum,
-        ratingCount: Math.max(Number(cur.ratingCount) || 0, agg[id].ratingCount),
-        updatedAt: sdk.serverTimestamp()
-      }
-      if (!snap.exists() || next.starts !== cur.starts || next.completions !== cur.completions || next.ratingCount !== cur.ratingCount) {
-        if (next.starts > 0 || next.completions > 0 || next.ratingCount > 0 || next.likes > 0) {
-          await sdk.setDoc(ref, next)
-        }
-      }
-    }
-  } catch {}
 }
 
 function renderTrendChart(series) {
@@ -307,22 +270,12 @@ function render() {
     feedback: rawData.feedback,
     saves: rawData.saves,
     profiles: rawData.profiles,
+    gameStats: rawData.gameStats,
     rangeDays: state.rangeDays,
     gameId: state.gameId,
     includeDev: state.includeDev
   })
   lastMetrics = m
-  function signals(id,count,detail){
-    const rows=m.signals.map(r=>({label:r.label,value:count(r),sub:detail(r),display:count(r)}))
-    $(id).innerHTML=renderBars(rows.filter(r=>r.value).sort((a,b)=>b.value-a.value))
-  }
-  signals('#stop-bars',r=>r.exits+r.away,r=>
-    `${r.exits} exits · ${r.away} background`+(r.medianSec===null?'':` · median session ${r.medianSec}s at exit`))
-  signals('#friction-bars',r=>r.failed+r.retries+r.hints+r.collisions+r.caught,r=>r.game==='aqua-rush'
-    ?(r.caught?`${r.caught} shark hits`:`${r.collisions} collisions · ${r.recovered} cleared`)
-    :`${r.failed} failures · ${r.retries} retries · ${r.hints} hints`)
-  signals('#problem-bars',r=>r.low+r.difficult+r.confusing+r.bugs,r=>
-    `${r.low} low ratings · ${r.difficult} too hard · ${r.confusing} confusing · ${r.bugs} lag or bugs`)
   const k = m.kpis
 
   // KPI cards
@@ -370,6 +323,18 @@ function render() {
       <div class="kpi-sub"><span>${c.sub}</span>${c.delta}</div>
     </div>
   `).join('')
+
+  // Per-Game Statistics Table
+  const gsBody = $('#games-stats-body')
+  if (gsBody) {
+    gsBody.innerHTML = m.gamesBreakdown.length
+      ? m.gamesBreakdown.map(g => {
+          const avgR = g.allTimeAvgRating !== null ? g.allTimeAvgRating : g.periodAvgRating
+          const rStr = avgR !== null ? `${avgR.toFixed(1)}★ (${g.ratingCount || g.periodFeedbackCount})` : '—'
+          return `<tr><td><strong>${esc(g.name)}</strong> <small style="opacity:.65">${esc(g.id)}</small></td><td class="num">${g.totalStarts.toLocaleString()}</td><td class="num">${g.likes.toLocaleString()}</td><td class="num">${g.completions.toLocaleString()}</td><td class="num">${g.periodStarts.toLocaleString()}</td><td class="num">${rStr}</td><td class="num">${g.periodErrors.toLocaleString()}</td></tr>`
+        }).join('')
+      : '<tr><td colspan="7" class="empty">No game statistics yet.</td></tr>'
+  }
 
   // Actionable Insights
   $('#insights').innerHTML = m.insights.map(ins => `
@@ -495,8 +460,8 @@ function render() {
 
   // Recent Errors
   $('#errors-body').innerHTML = m.recentErrors.length
-    ? m.recentErrors.map(e => `<tr><td>${fmtDate(e.tsMs)}</td><td>${esc(e.stage)}</td><td>${esc(e.device)} / ${esc(e.lang)}</td><td>${esc(e.message)}</td></tr>`).join('')
-    : '<tr><td colspan="4" class="empty">No game load errors recorded.</td></tr>'
+    ? m.recentErrors.map(e => `<tr><td>${fmtDate(e.tsMs)}</td><td>${esc(e.gameId || 'abqareno')}</td><td>${esc(e.stage)}</td><td>${esc(e.device)} / ${esc(e.lang)}</td><td>${esc(e.message)}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="empty">No game load errors recorded.</td></tr>'
 
   // Feedback feed
   renderFeedbackFeed(m.filteredFeedback)
@@ -621,12 +586,12 @@ async function checkAuthAndLoad() {
 async function boot() {
   bindControls()
   try {
-    const config = await (await fetch('/config.json?v=bc57df353b14a4cd5794', {signal: AbortSignal.timeout(5000)})).json()
+    const config = await (await fetch('/config.json?v=2d20602d67bc36ee23de', {signal: AbortSignal.timeout(5000)})).json()
     if (!config.firebase) {
       showGate({title: 'Firebase Not Configured', body: 'No Firebase configuration was found in /config.json.'})
       return
     }
-    sdk = await import('./firebase.bundle.js?v=bc57df353b14a4cd5794')
+    sdk = await import('./firebase.bundle.js?v=2d20602d67bc36ee23de')
     const app = sdk.initializeApp(config.firebase)
     auth = sdk.getAuth(app)
     db = sdk.getFirestore(app)

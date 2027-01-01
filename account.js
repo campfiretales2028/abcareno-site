@@ -1,4 +1,4 @@
-import {clean,combine,empty,same,ids} from './save.js?v=bc57df353b14a4cd5794'
+import {clean,combine,empty,same,ids} from './save.js?v=2d20602d67bc36ee23de'
 export const lang=document.documentElement.lang
 export const t=(en,ar)=>lang==='ar'?ar:en
 const modal=document.querySelector('#modal'),signin=document.querySelector('#signin'),toast=document.querySelector('#toast')
@@ -104,11 +104,11 @@ export function guestRankingInfo(){
 async function getGuestRuntime(cfg){
  if(F&&auth?.app?.options){guestSdk=F;guestCfg=auth.app.options}
  if(!guestCfg){
-  const loaded=cfg?.firebase||(cfg?.apiKey?cfg:null)||(await fetch('/config.json',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())).firebase
+  const loaded=cfg?.firebase||(cfg?.apiKey?cfg:null)||(await fetch('/config.json?v=2d20602d67bc36ee23de',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())).firebase
   if(!loaded)return null
   guestCfg=loaded
  }
- if(!guestSdk)guestSdk=F||await import('./firebase.bundle.js?v=guest1')
+ if(!guestSdk)guestSdk=F||await import('./firebase.bundle.js?v=2d20602d67bc36ee23de')
  guestApp??=guestSdk.initializeApp(guestCfg,'guest-ranking')
  const anonymous=guestSdk.getAuth(guestApp)
  await anonymous.authStateReady()
@@ -335,9 +335,9 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json?v=ads20261229',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=2d20602d67bc36ee23de',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || sync || localStorage.getItem('studio-account') || record.data.done.length)){
-   const sdk=await timeout(import('./firebase.bundle.js?v=guest1'))
+   const sdk=await timeout(import('./firebase.bundle.js?v=2d20602d67bc36ee23de'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)
@@ -359,7 +359,7 @@ export async function connect(indicator){
     record={...record,data:next,dirty:key!==guest}
     if(persist()&&record.dirty)status(offline)
     for(const fn of saveListeners){try{fn(prev,next)}catch{}}
-    if(key===guest&&prev.done.length!==next.done.length)syncGuestScore()
+    if(key===guest&&prev.done.length!==next.done.length)syncGuestScore(config)
     push()
    }
   }
