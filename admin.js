@@ -1,4 +1,4 @@
-import {computeMetrics, GAMES, TAG_META} from './admin-metrics.js?v=5883254e8151626092d6'
+import {computeMetrics, GAMES, TAG_META} from './admin-metrics.js?v=f2cb1b3d0d4386aa307d'
 
 const $ = s => document.querySelector(s)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -586,12 +586,12 @@ async function checkAuthAndLoad() {
 async function boot() {
   bindControls()
   try {
-    const config = await (await fetch('/config.json?v=5883254e8151626092d6', {signal: AbortSignal.timeout(5000)})).json()
+    const config = await (await fetch('/config.json?v=f2cb1b3d0d4386aa307d', {signal: AbortSignal.timeout(5000)})).json()
     if (!config.firebase) {
       showGate({title: 'Firebase Not Configured', body: 'No Firebase configuration was found in /config.json.'})
       return
     }
-    sdk = await import('./firebase.bundle.js?v=5883254e8151626092d6')
+    sdk = await import('./firebase.bundle.js?v=f2cb1b3d0d4386aa307d')
     const app = sdk.initializeApp(config.firebase)
     auth = sdk.getAuth(app)
     db = sdk.getFirestore(app)

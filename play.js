@@ -1,8 +1,8 @@
-import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=5883254e8151626092d6'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=5883254e8151626092d6'
-import {openFeedbackModal} from './feedback.js?v=5883254e8151626092d6'
-import {syncAndCheckAwards} from './awards.js?v=5883254e8151626092d6'
-import {bumpGameStat} from './game-stats.js?v=5883254e8151626092d6'
+import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=f2cb1b3d0d4386aa307d'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=f2cb1b3d0d4386aa307d'
+import {openFeedbackModal} from './feedback.js?v=f2cb1b3d0d4386aa307d'
+import {syncAndCheckAwards} from './awards.js?v=f2cb1b3d0d4386aa307d'
+import {bumpGameStat} from './game-stats.js?v=f2cb1b3d0d4386aa307d'
 const player=document.querySelector('.player'),expand=document.querySelector('#expand')
 const GAME_ID=player?.dataset?.gameId||'abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
@@ -20,12 +20,20 @@ expand.hidden=!canFullscreen()
 async function lockLandscape(){
  try{await screen.orientation?.lock?.('landscape')}catch{/* CSS handles unsupported locks. */}
 }
+function withTimeout(promise,ms){
+ return Promise.race([
+  Promise.resolve(promise),
+  new Promise((_,reject)=>setTimeout(()=>reject(Error('Fullscreen timeout')),ms))
+ ])
+}
 async function enterFullscreen(){
- if(fullscreen())return
- if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'})
- else if(root.webkitRequestFullscreen)await root.webkitRequestFullscreen()
+ if(fullscreen()){lockLandscape();return}
+ let req
+ if(root.requestFullscreen)req=root.requestFullscreen({navigationUI:'hide'})
+ else if(root.webkitRequestFullscreen)req=root.webkitRequestFullscreen()
  else throw Error('Fullscreen unavailable')
- await lockLandscape()
+ await withTimeout(req,1500)
+ lockLandscape()
 }
 window.studioEnterFullscreen=enterFullscreen
 expand.onclick=async()=>{
@@ -78,8 +86,10 @@ function armFullscreenCapture(){
  }
 }
 const onFsChange=()=>{
- if(fullscreen())disarmFullscreenCapture()
- else if(gameReady&&isCoarsePointer())armFullscreenCapture()
+ if(fullscreen()){
+  disarmFullscreenCapture()
+  document.querySelector('.mobile-gate')?.remove()
+ }else if(gameReady&&isCoarsePointer())armFullscreenCapture()
 }
 document.addEventListener('fullscreenchange',onFsChange)
 document.addEventListener('webkitfullscreenchange',onFsChange)
@@ -130,13 +140,13 @@ async function startEngine(config,data){
    gate.tabIndex=0
    gate.innerHTML=`<img src="/art/mark.png" alt=""><strong>${t('Tap to Play Fullscreen','اضغط للعب بملء الشاشة')}</strong><p>${t('Tap anywhere to play in landscape fullscreen.','اضغط في أي مكان للعب بملء الشاشة بالوضع الأفقي.')}</p><button type="button" class="primary">${t('Play Fullscreen','تشغيل بملء الشاشة')}</button>`
    let gateDone=false
-   const handleGate=async e=>{
+   const handleGate=e=>{
     if(gateDone)return
     gateDone=true
-    e.preventDefault()
-    try{await enterFullscreen()}
-    catch{/* Never trap the player behind an unclosable overlay. */}
-    finally{gate.remove();canvas.focus()}
+    if(e.type==='touchend')e.preventDefault()
+    try{enterFullscreen().catch(()=>{})}catch{}
+    gate.remove()
+    canvas.focus()
    }
    gate.addEventListener('touchend',handleGate,{passive:false})
    gate.addEventListener('click',handleGate)
