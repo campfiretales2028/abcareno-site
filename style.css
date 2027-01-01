@@ -198,7 +198,7 @@ dialog.feedback-dialog .fb-send:disabled{opacity:.45;cursor:not-allowed;transfor
 .stage{flex:1;position:relative;min-height:0;overflow:hidden;background:#020716}
 #canvas,#loading,.mobile-gate{position:absolute;inset:0;width:100%!important;height:100%!important;border:none;outline:0;touch-action:none}
 #loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(#0613329c,#061332fa),url(/art/tree.jpg) center/cover;z-index:2}
-.mobile-gate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#041126f2;backdrop-filter:blur(6px);z-index:4}
+.mobile-gate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:#041126f2;backdrop-filter:blur(6px);z-index:4;cursor:pointer}
 .mobile-gate img{height:min(16vh,88px);border-radius:20%}
 .mobile-gate strong{font-size:24px;color:#fff2cd}
 .mobile-gate p{margin:0;max-width:320px;color:#c9daf6;font-size:15px}
@@ -307,7 +307,7 @@ nav.open{display:flex;position:absolute;top:100%;inset-inline:0;background:#0715
 
 /* Rotate the entire viewport, including controls, before the game starts. */
 body.play{overscroll-behavior:none}
-.player:fullscreen .tools,.player:-webkit-full-screen .tools{display:none}
+:fullscreen .tools,:-webkit-full-screen .tools,.player:fullscreen .tools,.player:-webkit-full-screen .tools{display:none}
 @media(hover:none) and (pointer:coarse){
  body.play .tools{display:none}
 }
@@ -319,8 +319,9 @@ body.play{overscroll-behavior:none}
 }
 body.play .stage{min-width:0}
 @media (max-height:450px),(orientation:portrait){
- body.play #loading{gap:6px}
- body.play #loading strong{font-size:21px}
+ body.play #loading,body.play .mobile-gate{gap:8px;padding:16px}
+ body.play #loading strong,body.play .mobile-gate strong{font-size:21px}
+ body.play .mobile-gate img{height:min(14vw,72px)}
 }
 .share{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0;font-weight:700}
 .share-btn{padding:8px 14px;border-radius:999px;color:#fff;text-decoration:none}

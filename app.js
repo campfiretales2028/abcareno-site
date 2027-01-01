@@ -1,9 +1,9 @@
-import {connect,getSession,t,lang} from './account.js?v=2d20602d67bc36ee23de'
-import {initAnalytics,track,getReferrerHost} from './analytics.js?v=2d20602d67bc36ee23de'
-import {openFeedbackModal} from './feedback.js?v=2d20602d67bc36ee23de'
-import {recordArticleRead,syncAndCheckAwards} from './awards.js?v=2d20602d67bc36ee23de'
-import {renderLeaderboard} from './leaderboard.js?v=2d20602d67bc36ee23de'
-import {mountGamesShelf} from './game-stats.js?v=2d20602d67bc36ee23de'
+import {connect,getSession,t,lang} from './account.js?v=5883254e8151626092d6'
+import {initAnalytics,track,getReferrerHost} from './analytics.js?v=5883254e8151626092d6'
+import {openFeedbackModal} from './feedback.js?v=5883254e8151626092d6'
+import {recordArticleRead,syncAndCheckAwards} from './awards.js?v=5883254e8151626092d6'
+import {renderLeaderboard} from './leaderboard.js?v=5883254e8151626092d6'
+import {mountGamesShelf} from './game-stats.js?v=5883254e8151626092d6'
 fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
  if(!d?.v)return
  const prev=localStorage.getItem('studio-build-ver')

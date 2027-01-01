@@ -1,8 +1,8 @@
-import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=2d20602d67bc36ee23de'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=2d20602d67bc36ee23de'
-import {openFeedbackModal} from './feedback.js?v=2d20602d67bc36ee23de'
-import {syncAndCheckAwards} from './awards.js?v=2d20602d67bc36ee23de'
-import {bumpGameStat} from './game-stats.js?v=2d20602d67bc36ee23de'
+import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=5883254e8151626092d6'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=5883254e8151626092d6'
+import {openFeedbackModal} from './feedback.js?v=5883254e8151626092d6'
+import {syncAndCheckAwards} from './awards.js?v=5883254e8151626092d6'
+import {bumpGameStat} from './game-stats.js?v=5883254e8151626092d6'
 const player=document.querySelector('.player'),expand=document.querySelector('#expand')
 const GAME_ID=player?.dataset?.gameId||'abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
@@ -12,25 +12,78 @@ if(['games','games/abcareno','games/abqareno','games/aqua-rush-3d'].includes(fro
  back.href='/'+lang+'/'+(from==='games/abqareno'?'games/abcareno':from)+'/'
 }
 const root=document.documentElement
+const stageEl=document.querySelector('.stage')
 const fullscreen=()=>document.fullscreenElement||document.webkitFullscreenElement
-expand.hidden=!(root.requestFullscreen||root.webkitRequestFullscreen)
+const canFullscreen=()=>!!(root.requestFullscreen||root.webkitRequestFullscreen)
+const isCoarsePointer=()=>matchMedia('(pointer:coarse)').matches
+expand.hidden=!canFullscreen()
 async function lockLandscape(){
  try{await screen.orientation?.lock?.('landscape')}catch{/* CSS handles unsupported locks. */}
 }
+async function enterFullscreen(){
+ if(fullscreen())return
+ if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'})
+ else if(root.webkitRequestFullscreen)await root.webkitRequestFullscreen()
+ else throw Error('Fullscreen unavailable')
+ await lockLandscape()
+}
+window.studioEnterFullscreen=enterFullscreen
 expand.onclick=async()=>{
  try{
   if(fullscreen()){
    if(document.exitFullscreen)await document.exitFullscreen()
-   else document.webkitExitFullscreen()
+   else await document.webkitExitFullscreen()
   }else{
-   if(root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'})
-   else root.webkitRequestFullscreen()
-   await lockLandscape()
+   await enterFullscreen()
   }
  }catch{/* Fullscreen is optional. */}
 }
-if(matchMedia('(pointer:coarse)').matches)lockLandscape()
+if(isCoarsePointer())lockLandscape()
 const frame=document.querySelector('#game-view')
+const fsTargets=new Set()
+let fsPending=false,gameReady=false
+function disarmFullscreenCapture(){
+ for(const tgt of fsTargets){
+  tgt.removeEventListener('click',onFsGesture,true)
+  tgt.removeEventListener('touchend',onFsGesture,true)
+  tgt.removeEventListener('keydown',onFsGesture,true)
+ }
+ fsTargets.clear()
+}
+function onFsGesture(e){
+ if(fullscreen()){disarmFullscreenCapture();return}
+ if(e.type==='keydown'&&e.key==='Escape')return
+ const el=typeof e.target?.closest==='function'?e.target:null
+ if(el?.closest('.tools, dialog, #quick-rate, .mobile-gate'))return
+ if(fsPending)return
+ fsPending=true
+ let req
+ try{req=enterFullscreen()}
+ catch{fsPending=false;return}
+ Promise.resolve(req).then(()=>{
+  fsPending=false
+  if(fullscreen())disarmFullscreenCapture()
+ },()=>{
+  fsPending=false
+ })
+}
+function armFullscreenCapture(){
+ if(fullscreen()||!canFullscreen())return
+ for(const tgt of [stageEl,frame?.contentDocument]){
+  if(!tgt||fsTargets.has(tgt))continue
+  tgt.addEventListener('click',onFsGesture,true)
+  tgt.addEventListener('touchend',onFsGesture,true)
+  tgt.addEventListener('keydown',onFsGesture,true)
+  fsTargets.add(tgt)
+ }
+}
+const onFsChange=()=>{
+ if(fullscreen())disarmFullscreenCapture()
+ else if(gameReady&&isCoarsePointer())armFullscreenCapture()
+}
+document.addEventListener('fullscreenchange',onFsChange)
+document.addEventListener('webkitfullscreenchange',onFsChange)
+if(!isCoarsePointer())armFullscreenCapture()
 const base=player?.dataset?.gameBase||('/game/'+lang+'/')
 let build
 async function manifest(){
@@ -49,12 +102,13 @@ async function startEngine(config,data){
  const win=frame.contentWindow,doc=frame.contentDocument
  win.studioSave=window.studioSave
  doc.documentElement.lang=lang
- doc.body.style.cssText='margin:0;overflow:hidden;background:#020716'
+ doc.documentElement.style.cssText='width:100%;height:100%'
+ doc.body.style.cssText='margin:0;width:100%;height:100%;overflow:hidden;background:#020716'
  const canvas=doc.createElement('canvas')
  canvas.id='canvas'
  canvas.tabIndex=0
  canvas.setAttribute('aria-label',frame.title)
- canvas.style.cssText='display:block;width:100vw;height:100vh;touch-action:none;outline:0'
+ canvas.style.cssText='display:block;width:100%;height:100%;touch-action:none;outline:0'
  doc.body.append(canvas)
  const script=doc.createElement('script')
  script.src=config.executable+'.js?v='+(build||Date.now())
@@ -68,6 +122,29 @@ async function startEngine(config,data){
  try{
   await new win.Engine({...config,canvas,canvasResizePolicy:2}).startGame()
   loading.hidden=true
+  gameReady=true
+  if(!fullscreen()&&isCoarsePointer()&&canFullscreen()){
+   const gate=document.createElement('div')
+   gate.className='mobile-gate'
+   gate.setAttribute('role','button')
+   gate.tabIndex=0
+   gate.innerHTML=`<img src="/art/mark.png" alt=""><strong>${t('Tap to Play Fullscreen','اضغط للعب بملء الشاشة')}</strong><p>${t('Tap anywhere to play in landscape fullscreen.','اضغط في أي مكان للعب بملء الشاشة بالوضع الأفقي.')}</p><button type="button" class="primary">${t('Play Fullscreen','تشغيل بملء الشاشة')}</button>`
+   let gateDone=false
+   const handleGate=async e=>{
+    if(gateDone)return
+    gateDone=true
+    e.preventDefault()
+    try{await enterFullscreen()}
+    catch{/* Never trap the player behind an unclosable overlay. */}
+    finally{gate.remove();canvas.focus()}
+   }
+   gate.addEventListener('touchend',handleGate,{passive:false})
+   gate.addEventListener('click',handleGate)
+   stageEl.append(gate)
+   ;(gate.querySelector('button')||gate).focus()
+  }else if(!fullscreen()){
+   armFullscreenCapture()
+  }
   canvas.focus()
  }finally{win.fetch=original}
 }

@@ -1,4 +1,4 @@
-import {evaluateProfile, ARTICLE_IDS} from './awards-engine.js?v=2d20602d67bc36ee23de'
+import {evaluateProfile, ARTICLE_IDS} from './awards-engine.js?v=5883254e8151626092d6'
 
 const PROFILE_KEY = 'abqareno:profile'
 

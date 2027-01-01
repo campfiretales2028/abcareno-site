@@ -1,4 +1,4 @@
-import {t,guestRankingId,guestRankingInfo,syncGuestScore} from './account.js?v=2d20602d67bc36ee23de'
+import {t,guestRankingId,guestRankingInfo,syncGuestScore} from './account.js?v=5883254e8151626092d6'
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -18,7 +18,7 @@ export async function renderLeaderboard(container, config, session) {
     let db = session?.db
     let sdk = session?.sdk
     if (!db || !sdk) {
-      sdk = await import('./firebase.bundle.js?v=2d20602d67bc36ee23de')
+      sdk = await import('./firebase.bundle.js?v=5883254e8151626092d6')
       const app = sdk.initializeApp(config.firebase, 'studio-leaderboard')
       db = sdk.getFirestore(app)
     }
