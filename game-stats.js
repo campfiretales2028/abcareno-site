@@ -71,7 +71,7 @@ async function loadFirebaseConfig(cfg) {
   if (cfg?.firebase) return cfg.firebase
   if (cfg?.apiKey) return cfg
   if (cachedCfg) return cachedCfg
-  const res = await fetch('/config.json?v=f2cb1b3d0d4386aa307d', {signal: AbortSignal.timeout(4000)})
+  const res = await fetch('/config.json?v=17fbd54b17d066c3121d', {signal: AbortSignal.timeout(4000)})
   const json = await res.json()
   cachedCfg = json?.firebase || null
   return cachedCfg
@@ -80,7 +80,7 @@ async function loadFirebaseConfig(cfg) {
 async function getSdk(session) {
   if (session?.sdk) return session.sdk
   if (cachedSdk) return cachedSdk
-  cachedSdk = await import('./firebase.bundle.js?v=f2cb1b3d0d4386aa307d')
+  cachedSdk = await import('./firebase.bundle.js?v=17fbd54b17d066c3121d')
   return cachedSdk
 }
 
