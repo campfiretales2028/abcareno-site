@@ -1,14 +1,16 @@
-import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=99e4fd183598c3a049f3'
-import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=99e4fd183598c3a049f3'
-import {openFeedbackModal} from './feedback.js?v=99e4fd183598c3a049f3'
-import {syncAndCheckAwards} from './awards.js?v=99e4fd183598c3a049f3'
-import {bumpGameStat} from './game-stats.js?v=99e4fd183598c3a049f3'
+import {connect,getSession,onSaveWrite,recordGameStart,t,lang} from './account.js?v=840d310aab205dc90c41'
+import {initAnalytics,track,getReferrerHost,hasRecentlyRated,submitFeedback} from './analytics.js?v=840d310aab205dc90c41'
+import {openFeedbackModal} from './feedback.js?v=840d310aab205dc90c41'
+import {syncAndCheckAwards} from './awards.js?v=840d310aab205dc90c41'
+import {bumpGameStat} from './game-stats.js?v=840d310aab205dc90c41'
 const player=document.querySelector('.player'),expand=document.querySelector('#expand')
 const GAME_ID=player?.dataset?.gameId||'abqareno'
 const loading=document.querySelector('#loading'), message=loading.querySelector('span'), retry=loading.querySelector('button')
 const back=document.querySelector('#back'), rateBtn=document.querySelector('#rate')
 const from=new URLSearchParams(location.search).get('from')
-if(['games','games/abcareno','games/abqareno','games/aqua-rush-3d'].includes(from)){
+if(from==='home'){
+ back.href='/'+lang+'/'
+}else if(['games','games/abcareno','games/abqareno','games/aqua-rush-3d'].includes(from)){
  back.href='/'+lang+'/'+(from==='games/abqareno'?'games/abcareno':from)+'/'
 }
 const root=document.documentElement

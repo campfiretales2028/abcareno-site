@@ -1,5 +1,8 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>Abcareno Studios</title><meta name="google-site-verification" content="D1U4QhVLZ_ER6YKhEqFxHMvMVtzeCoi1VUIlDRaqMhM"><meta name="google-adsense-account" content="ca-pub-5573768090939353"><script>(window.adsbygoogle=window.adsbygoogle||[]).requestNonPersonalizedAds=1</script><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5573768090939353" data-tag-for-child-directed-treatment="1" crossorigin="anonymous"></script><script>
-let l;try{l=localStorage.getItem('language')}catch{}
+let l,v;try{l=localStorage.getItem('language');v=localStorage.getItem('studio:visited')}catch{}
 const bl=((navigator.languages&&navigator.languages[0])||navigator.language||'').toLowerCase()
-location.replace('/'+(['ar','en'].includes(l)?l:bl.startsWith('ar')?'ar':'en')+'/')</script></head>
+const lang=['ar','en'].includes(l)?l:bl.startsWith('ar')?'ar':'en'
+const bot=/bot|crawl|spider|slurp|adsbot|mediapartners|facebookexternalhit|whatsapp/i.test(navigator.userAgent||'')
+if(!v&&!bot){try{localStorage.setItem('studio:visited','1')}catch{}location.replace('/'+lang+'/play/aqua-rush-3d/?from=home')}
+else location.replace('/'+lang+'/')</script></head>
 <body><a href="/ar/">العربية</a> · <a href="/en/">English</a></body></html>
