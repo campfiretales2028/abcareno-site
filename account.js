@@ -1,4 +1,4 @@
-import {clean,combine,empty,same,ids} from './save.js?v=b7b04d220178c2bc825b'
+import {clean,combine,empty,same,ids} from './save.js?v=99e4fd183598c3a049f3'
 export const lang=document.documentElement.lang
 export const t=(en,ar)=>lang==='ar'?ar:en
 const modal=document.querySelector('#modal'),signin=document.querySelector('#signin'),toast=document.querySelector('#toast')
@@ -104,11 +104,11 @@ export function guestRankingInfo(){
 async function getGuestRuntime(cfg){
  if(F&&auth?.app?.options){guestSdk=F;guestCfg=auth.app.options}
  if(!guestCfg){
-  const loaded=cfg?.firebase||(cfg?.apiKey?cfg:null)||(await fetch('/config.json?v=b7b04d220178c2bc825b',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())).firebase
+  const loaded=cfg?.firebase||(cfg?.apiKey?cfg:null)||(await fetch('/config.json?v=99e4fd183598c3a049f3',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())).firebase
   if(!loaded)return null
   guestCfg=loaded
  }
- if(!guestSdk)guestSdk=F||await import('./firebase.bundle.js?v=b7b04d220178c2bc825b')
+ if(!guestSdk)guestSdk=F||await import('./firebase.bundle.js?v=99e4fd183598c3a049f3')
  guestApp??=guestSdk.initializeApp(guestCfg,'guest-ranking')
  const anonymous=guestSdk.getAuth(guestApp)
  await anonymous.authStateReady()
@@ -271,8 +271,22 @@ async function enter(user,includeGuest){
   if(sync)status(t('Synced','تمت المزامنة'))
  }
 }
+async function renderAdminButton(){
+ const existing=document.querySelector('#admin-link')
+ if(!signin||!owner()){existing?.remove();return}
+ const isAdmin=await isCurrentUserAdmin()
+ if(!isAdmin||!owner()){existing?.remove();return}
+ if(existing)return
+ const a=document.createElement('a')
+ a.id='admin-link'
+ a.className='admin-pill'
+ a.href='/admin/'
+ a.textContent=t('Admin','الإدارة')
+ a.setAttribute('aria-label',t('Admin Dashboard','لوحة الإدارة'))
+ signin.before(a)
+}
 function renderSignedInButton(){
- if(!signin||!owner())return
+ if(!signin||!owner()){document.querySelector('#admin-link')?.remove();return}
  const user=auth.currentUser
  const fullName=(user.displayName||user.email?.split('@')[0]||t('Account','حسابي')).trim()
  const shortName=fullName.split(/\s+/)[0].slice(0,18)
@@ -302,6 +316,7 @@ function renderSignedInButton(){
  signin.classList.add('signed-in')
  signin.replaceChildren(avatarEl,label)
  signin.setAttribute('aria-label',t('Account: ','حساب: ')+fullName)
+ renderAdminButton()
 }
 async function account(){
  if(!auth)return ask(t('Play as a guest','العب كضيف'),t('Google sign-in is unavailable in this preview. Progress stays in this browser.','دخول جوجل غير متاح في المعاينة. تقدّمك بيتحفظ على المتصفح ده.'),{ok:t('Continue','متابعة')})
@@ -335,9 +350,9 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json?v=b7b04d220178c2bc825b',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=99e4fd183598c3a049f3',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || sync || localStorage.getItem('studio-account') || record.data.done.length)){
-   const sdk=await timeout(import('./firebase.bundle.js?v=b7b04d220178c2bc825b'))
+   const sdk=await timeout(import('./firebase.bundle.js?v=99e4fd183598c3a049f3'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)

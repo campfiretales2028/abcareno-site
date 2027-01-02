@@ -1,9 +1,9 @@
-import {connect,getSession,t,lang} from './account.js?v=b7b04d220178c2bc825b'
-import {initAnalytics,track,getReferrerHost} from './analytics.js?v=b7b04d220178c2bc825b'
-import {openFeedbackModal} from './feedback.js?v=b7b04d220178c2bc825b'
-import {recordArticleRead,syncAndCheckAwards} from './awards.js?v=b7b04d220178c2bc825b'
-import {renderLeaderboard} from './leaderboard.js?v=b7b04d220178c2bc825b'
-import {mountGamesShelf} from './game-stats.js?v=b7b04d220178c2bc825b'
+import {connect,getSession,t,lang} from './account.js?v=99e4fd183598c3a049f3'
+import {initAnalytics,track,getReferrerHost} from './analytics.js?v=99e4fd183598c3a049f3'
+import {openFeedbackModal} from './feedback.js?v=99e4fd183598c3a049f3'
+import {recordArticleRead,syncAndCheckAwards} from './awards.js?v=99e4fd183598c3a049f3'
+import {renderLeaderboard} from './leaderboard.js?v=99e4fd183598c3a049f3'
+import {mountGamesShelf} from './game-stats.js?v=99e4fd183598c3a049f3'
 fetch('/version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
  if(!d?.v)return
  const prev=localStorage.getItem('studio-build-ver')
