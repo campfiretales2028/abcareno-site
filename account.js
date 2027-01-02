@@ -1,4 +1,4 @@
-import {clean,combine,empty,same,ids} from './save.js?v=1b8b02209bf548a604f2'
+import {clean,combine,empty,same,ids} from './save.js?v=abc381f61f5084d3ae39'
 export const lang=document.documentElement.lang
 export const t=(en,ar)=>lang==='ar'?ar:en
 const modal=document.querySelector('#modal'),signin=document.querySelector('#signin'),toast=document.querySelector('#toast')
@@ -104,11 +104,11 @@ export function guestRankingInfo(){
 async function getGuestRuntime(cfg){
  if(F&&auth?.app?.options){guestSdk=F;guestCfg=auth.app.options}
  if(!guestCfg){
-  const loaded=cfg?.firebase||(cfg?.apiKey?cfg:null)||(await fetch('/config.json?v=1b8b02209bf548a604f2',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())).firebase
+  const loaded=cfg?.firebase||(cfg?.apiKey?cfg:null)||(await fetch('/config.json?v=abc381f61f5084d3ae39',{signal:AbortSignal.timeout(4000)}).then(r=>r.json())).firebase
   if(!loaded)return null
   guestCfg=loaded
  }
- if(!guestSdk)guestSdk=F||await import('./firebase.bundle.js?v=1b8b02209bf548a604f2')
+ if(!guestSdk)guestSdk=F||await import('./firebase.bundle.js?v=abc381f61f5084d3ae39')
  guestApp??=guestSdk.initializeApp(guestCfg,'guest-ranking')
  const anonymous=guestSdk.getAuth(guestApp)
  await anonymous.authStateReady()
@@ -350,9 +350,9 @@ export async function connect(indicator){
  if(signin)signin.setAttribute('aria-label',signin.textContent)
  let config={}
  try{
-  config=await (await fetch('/config.json?v=1b8b02209bf548a604f2',{signal:AbortSignal.timeout(4000)})).json()
+  config=await (await fetch('/config.json?v=abc381f61f5084d3ae39',{signal:AbortSignal.timeout(4000)})).json()
   if(config.firebase && (signin || sync || localStorage.getItem('studio-account') || record.data.done.length)){
-   const sdk=await timeout(import('./firebase.bundle.js?v=1b8b02209bf548a604f2'))
+   const sdk=await timeout(import('./firebase.bundle.js?v=abc381f61f5084d3ae39'))
    const app=sdk,a=sdk,f=sdk
    A=a;F=f
    const project=app.initializeApp(config.firebase)
